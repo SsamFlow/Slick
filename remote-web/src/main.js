@@ -21,7 +21,7 @@ const devYear = 2026;
 const currentYear = new Date().getFullYear();
 const yearSpan = document.getElementById('current-year');
 if (yearSpan && currentYear > devYear) {
-  yearSpan.textContent = ` - ${currentYear}`;
+  yearSpan.textContent = `–${currentYear}`;
 }
 
 if (!('closedBy' in HTMLDialogElement.prototype)) {
