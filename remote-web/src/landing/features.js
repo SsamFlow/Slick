@@ -19,7 +19,7 @@ export const FEATURES = [
   },
   {
     id: 'apps',
-    tab: 'PowerPoint · Keynote · 웹',
+    tab: '발표 프로그램',
     title: 'PowerPoint, Keynote, 웹 슬라이드',
     desc: '구글 슬라이드나 Canva처럼 웹에서 하는 발표도 넘겨요. Keynote는 맥에서 써요.',
     steps: [
