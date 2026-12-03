@@ -10,11 +10,16 @@
     <ApplicationIcon>Assets\slick.ico</ApplicationIcon>
     <AssemblyName>Slick</AssemblyName>
     <RootNamespace>Slick</RootNamespace>
-    <Version>1.0.0</Version>
+    <Version>1.1.0</Version>
     <Authors>SsamFlow</Authors>
     <Product>Slick</Product>
     <Description>모니터 1 작업 방해 없이 모니터 2 슬라이드를 제어하는 프리젠터 격리 도구</Description>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Using Remove="System.Drawing" />
+    <Using Remove="System.Windows.Forms" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" />
@@ -24,6 +29,8 @@
   <ItemGroup>
     <Resource Include="Assets\slick.ico" />
     <Resource Include="Assets\slick-icon.png" />
+    <Resource Include="Assets\Fonts\*.otf" />
+    <Resource Include="Assets\Fonts\OFL.txt" />
   </ItemGroup>
 
 </Project>

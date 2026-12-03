@@ -2,12 +2,29 @@ using System.Security.Cryptography;
 
 namespace Slick.Models;
 
+/// <summary>
+/// 발표 모니터를 알아보는 값. DeviceName은 Screen.DeviceName(예: \\.\DISPLAY2),
+/// DevicePath는 모니터 고유 경로(EDID 기반, 없을 수 있음), Name은 친숙한 이름이에요.
+/// </summary>
+public sealed record MonitorIdentity(
+    string DeviceName,
+    string? DevicePath,
+    string? Name,
+    int Left,
+    int Top,
+    int Width,
+    int Height);
+
 public sealed class AppSettings
 {
     public bool IsActive { get; set; } = true;
     public TargetMode TargetMode { get; set; } = TargetMode.PowerPoint;
     public int TargetMonitorIndex { get; set; } = 1;
+    /// <summary>고른 모니터를 다시 찾는 정보. 이전 설정 파일에는 없으니 그때는 번호(TargetMonitorIndex)로 찾아요.</summary>
+    public MonitorIdentity? TargetMonitor { get; set; }
+    public bool MovePowerPointShow { get; set; } = true;
     public string WebSlideUrl { get; set; } = "https://docs.google.com/presentation/";
+    public bool WebInteractionAllowed { get; set; } = false;
     public string? BoundDeviceName { get; set; }
     public string? BoundDeviceLabel { get; set; }
     public bool InterceptAllDevicesWhenUnbound { get; set; } = true;
@@ -15,6 +32,7 @@ public sealed class AppSettings
     public bool FocusGuard { get; set; } = true;
     public bool ShowOsd { get; set; } = true;
     public bool StartWithWindows { get; set; } = false;
+    public bool AutoUpdate { get; set; } = true;
     public bool RelayEnabled { get; set; } = true;
     public string RelayUrl { get; set; } = "https://relay.ssamflow.com";
     public string RemoteWebBaseUrl { get; set; } = "https://slick.ssamflow.com";
@@ -23,6 +41,8 @@ public sealed class AppSettings
     public string ClientId { get; set; } = $"pc-{GenerateToken(12)}";
 
     public Dictionary<int, SlideAction> KeyMappings { get; set; } = CreateDefaultMappings();
+
+    internal AppSettings Copy() => (AppSettings)MemberwiseClone();
 
     public static Dictionary<int, SlideAction> CreateDefaultMappings() => new()
     {

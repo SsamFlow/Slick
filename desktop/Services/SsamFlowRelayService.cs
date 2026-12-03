@@ -44,21 +44,37 @@ public sealed class SsamFlowRelayService : IDisposable
     public void ConfigureAndStart(bool enabled, string relayBaseUrl, string remoteWebBaseUrl, string room, string clientId, string hostKey)
     {
         StopInternal();
+        bool canConnect = enabled && !string.IsNullOrWhiteSpace(room) && !string.IsNullOrWhiteSpace(hostKey);
+        var nextState = canConnect ? RelayConnectionState.Connecting : RelayConnectionState.Disabled;
+        UpdateState(nextState, 0, null);
 
-        if (!enabled || string.IsNullOrWhiteSpace(room) || string.IsNullOrWhiteSpace(hostKey))
-        {
-            UpdateState(RelayConnectionState.Disabled, 0, null);
-            return;
-        }
-
-        _relayBaseUrl = relayBaseUrl.Trim().TrimEnd('/');
-        _originHeader = ExtractOrigin(remoteWebBaseUrl);
-        _room = room.Trim();
-        _clientId = clientId.Trim();
-        _hostKey = hostKey.Trim();
-
+        // Let the outgoing receive loop release the socket and member list before changing rooms.
+        Task? previous = _loopTask;
         _cts = new CancellationTokenSource();
-        _loopTask = Task.Run(() => RunLoopAsync(_cts.Token));
+        CancellationToken token = _cts.Token;
+        _loopTask = Task.Run(async () =>
+        {
+            if (previous is not null)
+                await previous;
+            if (token.IsCancellationRequested)
+                return;
+
+            _ws = null;
+            _onlineMembers.Clear();
+            LastError = null;
+            if (!canConnect)
+            {
+                UpdateState(RelayConnectionState.Disabled, 0, null);
+                return;
+            }
+
+            _relayBaseUrl = relayBaseUrl.Trim().TrimEnd('/');
+            _originHeader = ExtractOrigin(remoteWebBaseUrl);
+            _room = room.Trim();
+            _clientId = clientId.Trim();
+            _hostKey = hostKey.Trim();
+            await RunLoopAsync(token);
+        });
     }
 
     public void PublishRoomStatus(JsonObject statusObj)
@@ -88,6 +104,8 @@ public sealed class SsamFlowRelayService : IDisposable
                 bool fatal = await ReceiveLoopAsync(ws, ct);
                 _ws = null;
                 _onlineMembers.Clear();
+                if (ct.IsCancellationRequested)
+                    return;
 
                 if (fatal)
                 {
@@ -105,6 +123,8 @@ public sealed class SsamFlowRelayService : IDisposable
             {
                 _ws = null;
                 _onlineMembers.Clear();
+                if (ct.IsCancellationRequested)
+                    return;
                 LastError = ex.Message;
                 attempt++;
             }
@@ -342,16 +362,12 @@ public sealed class SsamFlowRelayService : IDisposable
     {
         _cts?.Cancel();
         try { _ws?.Abort(); } catch { }
-        _ws?.Dispose();
-        _ws = null;
         _cts?.Dispose();
         _cts = null;
-        _onlineMembers.Clear();
     }
 
     public void Dispose()
     {
         StopInternal();
-        _sendLock.Dispose();
     }
 }

@@ -43,8 +43,7 @@ public sealed class SettingsService
                         loaded.HostKey = AppSettings.GenerateToken(32);
                     if (string.IsNullOrWhiteSpace(loaded.ClientId))
                         loaded.ClientId = $"pc-{AppSettings.GenerateToken(12)}";
-                    if (loaded.KeyMappings.Count == 0)
-                        loaded.KeyMappings = AppSettings.CreateDefaultMappings();
+                    loaded.KeyMappings ??= AppSettings.CreateDefaultMappings();
                     return loaded;
                 }
             }
@@ -61,10 +60,11 @@ public sealed class SettingsService
 
     private static AppSettings CreateSmartDefaults()
     {
-        int screenCount = System.Windows.Forms.Screen.AllScreens.Length;
+        // 모니터를 고르기 전에는 «주 모니터가 아닌 첫 모니터»를 써요. 지금 모니터가 하나뿐이어도
+        // 나중에 프로젝터를 꽂으면 그쪽으로 가도록 번호는 두 번째(1)로 둬요.
         return new AppSettings
         {
-            TargetMonitorIndex = screenCount >= 2 ? 1 : 0,
+            TargetMonitorIndex = 1,
             KeyMappings = new Dictionary<int, SlideAction>
             {
                 [0x22] = SlideAction.Next, // PageDown
@@ -74,12 +74,12 @@ public sealed class SettingsService
         };
     }
 
-    public void Save(AppSettings? updated = null)
+    public void Save(AppSettings settings)
     {
-        if (updated is not null)
-            Current = updated;
-
-        string json = JsonSerializer.Serialize(Current, JsonOptions);
-        File.WriteAllText(_settingsPath, json);
+        string json = JsonSerializer.Serialize(settings, JsonOptions);
+        string temporaryPath = _settingsPath + ".tmp";
+        File.WriteAllText(temporaryPath, json);
+        File.Move(temporaryPath, _settingsPath, overwrite: true);
+        Current = settings;
     }
 }

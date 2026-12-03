@@ -1,0 +1,33 @@
+<Window x:Class="Slick.Windows.ActivityLogWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:Slick.Windows"
+        Title="작동 기록" Width="510" Height="380" MinWidth="350" MinHeight="240" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner" Style="{StaticResource FramedWindow}">
+    <Border Style="{StaticResource WindowFrame}">
+        <DockPanel>
+            <local:WindowTitleBar DockPanel.Dock="Top" Caption="작동 기록" ShowMinimize="False" />
+            <Grid Margin="{StaticResource PanelPadding}">
+                <TextBlock x:Name="EmptyMessage" Text="아직 작동 기록이 없어요." Style="{StaticResource Hint}" VerticalAlignment="Center" HorizontalAlignment="Center" />
+                <ListBox x:Name="LogRows" Background="{DynamicResource Surface}" Foreground="{DynamicResource Ink}"
+                         BorderBrush="{DynamicResource Line}" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         AutomationProperties.Name="작동 기록 목록">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Border Padding="{StaticResource RowPadding}" BorderBrush="{DynamicResource Line}" BorderThickness="{StaticResource DividerBottom}">
+                                <StackPanel>
+                                    <TextBlock TextWrapping="Wrap">
+                                        <Run Text="{Binding Source, Mode=OneWay}" FontWeight="SemiBold" />
+                                        <Run Text=" · " />
+                                        <Run Text="{Binding Timestamp, StringFormat=HH:mm:ss, Mode=OneWay}" />
+                                    </TextBlock>
+                                    <TextBlock Text="{Binding Detail}" Style="{StaticResource Hint}" />
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Grid>
+        </DockPanel>
+    </Border>
+</Window>

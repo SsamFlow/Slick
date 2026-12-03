@@ -47,13 +47,9 @@ public partial class WebSlideWindow : Window
         NativeMethods.SetWindowLongPtr(hwnd, NativeMethods.GWL_EXSTYLE, new IntPtr(exStyle));
     }
 
-    public void PositionOnMonitor(int monitorIndex)
+    public void PositionOnMonitor(System.Drawing.Rectangle bounds)
     {
-        var screens = System.Windows.Forms.Screen.AllScreens;
-        if (screens.Length == 0) return;
-
-        int safeIdx = Math.Clamp(monitorIndex, 0, screens.Length - 1);
-        var bounds = screens[safeIdx].Bounds;
+        if (bounds.Width <= 0 || bounds.Height <= 0) return;
 
         IntPtr hwnd = new WindowInteropHelper(this).EnsureHandle();
         NativeMethods.SetWindowPos(

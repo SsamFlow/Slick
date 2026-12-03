@@ -1,65 +1,29 @@
 <Window x:Class="Slick.Windows.QrRemoteWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="모바일 QR 리모컨"
-        Width="380"
-        SizeToContent="Height"
-        ResizeMode="NoResize"
-        WindowStartupLocation="CenterScreen"
-        Background="#0F172A"
-        Foreground="#F8FAFC">
-    <Border Padding="24">
-        <StackPanel>
-            <TextBlock Text="모바일 보조 리모컨" FontSize="18" FontWeight="Bold" Foreground="#F8FAFC" />
-            <TextBlock Text="스마트폰으로 아래 QR 코드를 스캔하면 바로 슬라이드를 제어할 수 있습니다."
-                       FontSize="12"
-                       Foreground="#94A3B8"
-                       TextWrapping="Wrap"
-                       Margin="0,6,0,16" />
-
-            <Border Background="#FFFFFF"
-                    CornerRadius="12"
-                    Padding="14"
-                    HorizontalAlignment="Center">
-                <Image x:Name="QrImage" Width="210" Height="210" Stretch="Uniform" />
-            </Border>
-
-            <Border Background="#1E293B" CornerRadius="8" Padding="12,10" Margin="0,16,0,0">
-                <StackPanel>
-                    <TextBlock x:Name="RelayStatusText"
-                               Text="릴레이 상태 확인 중..."
-                               FontSize="13"
-                               FontWeight="SemiBold"
-                               Foreground="#38BDF8" />
-                    <TextBlock x:Name="UrlText"
-                               FontSize="11"
-                               Foreground="#94A3B8"
-                               TextTrimming="CharacterEllipsis"
-                               Margin="0,4,0,0" />
-                </StackPanel>
-            </Border>
-
-            <Grid Margin="0,16,0,0">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="8" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-                <Button Grid.Column="0"
-                        Content="링크 복사"
-                        Padding="0,9"
-                        Background="#1E293B"
-                        Foreground="#F8FAFC"
-                        BorderBrush="#334155"
-                        Click="OnCopyUrlClick" />
-                <Button Grid.Column="2"
-                        Content="새 코드 발급"
-                        Padding="0,9"
-                        Background="#0284C7"
-                        Foreground="#FFFFFF"
-                        BorderThickness="0"
-                        Click="OnRegenerateClick" />
-            </Grid>
-        </StackPanel>
+        xmlns:local="clr-namespace:Slick.Windows"
+        Title="휴대폰 리모컨" Width="340" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterScreen" Style="{StaticResource FramedWindow}">
+    <Border x:Name="ScreenContent" Style="{StaticResource WindowFrame}">
+        <DockPanel>
+            <local:WindowTitleBar DockPanel.Dock="Top" Caption="휴대폰 리모컨" ShowMinimize="False" />
+            <StackPanel Margin="{StaticResource QrPadding}">
+                <Border Width="220" Height="220" Background="{DynamicResource White}" BorderBrush="{DynamicResource Line}"
+                        BorderThickness="{StaticResource Stroke}" CornerRadius="{StaticResource RadiusLarge}"
+                        HorizontalAlignment="Center" Margin="{StaticResource SectionGap}">
+                    <Image x:Name="QrImage" Width="192" Height="192" RenderOptions.BitmapScalingMode="NearestNeighbor"
+                           AutomationProperties.Name="휴대폰 연결 QR 코드" />
+                </Border>
+                <Border x:Name="RelayPill" Style="{StaticResource StatusPill}" HorizontalAlignment="Center">
+                    <TextBlock x:Name="RelayStatusText" AutomationProperties.LiveSetting="Polite" />
+                </Border>
+                <TextBlock x:Name="HintText" Text="카메라로 찍으면 바로 열려요" Style="{StaticResource Hint}"
+                           TextAlignment="Center" Margin="{StaticResource GapAbove}" AutomationProperties.LiveSetting="Polite" />
+                <UniformGrid Columns="2" Margin="{StaticResource GapAbove}">
+                    <Button Content="링크 복사" Margin="{StaticResource GapRight}" Click="OnCopyUrlClick" />
+                    <Button Content="새 QR 만들기" Click="OnRegenerateClick" />
+                </UniformGrid>
+            </StackPanel>
+        </DockPanel>
     </Border>
 </Window>

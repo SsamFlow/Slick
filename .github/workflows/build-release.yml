@@ -1,0 +1,210 @@
+name: Build & Release
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: '릴리스 생성 시 사용할 태그 (예: v1.0.0, 비워두면 빌드만 실행)'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  build-web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: remote-web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: remote-web/package-lock.json
+      - run: npm ci
+      - run: npm run build
+
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Determine App Version
+        id: ver
+        shell: bash
+        env:
+          REQUESTED_TAG: ${{ inputs.release_tag }}
+        run: |
+          tag="${REQUESTED_TAG:-}"
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then tag="$GITHUB_REF_NAME"; fi
+          if [[ "$tag" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+            echo "version=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Restore & Publish Single-File EXE
+        shell: pwsh
+        env:
+          APP_VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          $versionArgs = @()
+          if ($env:APP_VERSION) { $versionArgs = @("-p:Version=$env:APP_VERSION") }
+          dotnet publish desktop/Slick.csproj @versionArgs `
+            -c Release `
+            -r win-x64 `
+            --self-contained true `
+            -p:PublishSingleFile=true `
+            -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:EnableCompressionInSingleFile=true `
+            -o publish/win-x64
+
+      - name: Render Windows Screens
+        continue-on-error: true
+        timeout-minutes: 2
+        shell: pwsh
+        run: |
+          $process = Start-Process -FilePath publish/win-x64/Slick.exe -ArgumentList '--render-screens', 'screens/windows' -PassThru
+          if (-not $process.WaitForExit(60000)) {
+            Stop-Process -Id $process.Id -Force
+            throw "Windows screenshot rendering timed out"
+          }
+          if ($process.ExitCode -ne 0) { throw "Slick.exe exited with code $($process.ExitCode)" }
+
+      - name: Upload Windows Screens
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: Slick-screens-windows
+          path: screens/windows/*.png
+          if-no-files-found: error
+
+      - name: Package Portable Archive
+        shell: pwsh
+        run: |
+          if (-not (Test-Path publish/win-x64/Slick.exe)) { throw "Slick.exe not found" }
+          Copy-Item publish/win-x64/Slick.exe publish/Slick.exe -Force
+          Compress-Archive -Path publish/Slick.exe -DestinationPath publish/Slick-win-x64.zip
+
+      - name: Upload Build Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Slick-win-x64
+          path: |
+            publish/Slick.exe
+            publish/Slick-win-x64.zip
+
+  build-mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Determine App Version
+        id: ver
+        shell: bash
+        env:
+          REQUESTED_TAG: ${{ inputs.release_tag }}
+        run: |
+          tag="${REQUESTED_TAG:-}"
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then tag="$GITHUB_REF_NAME"; fi
+          if [[ "$tag" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+            echo "version=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Package Universal macOS App
+        env:
+          APP_VERSION: ${{ steps.ver.outputs.version }}
+        run: mac/scripts/package.sh
+
+      - name: Upload macOS Build
+        uses: actions/upload-artifact@v4
+        with:
+          name: Slick-mac
+          path: |
+            publish/mac/Slick-mac.zip
+            publish/mac/Slick-mac.dmg
+          if-no-files-found: error
+
+      - name: Render macOS Screens
+        run: publish/mac/Slick.app/Contents/MacOS/Slick --render-screens screens/mac
+
+      - name: Upload macOS Screens
+        uses: actions/upload-artifact@v4
+        with:
+          name: Slick-screens-mac
+          path: screens/mac/*.png
+          if-no-files-found: error
+
+  release:
+    needs: [build-web, build-windows, build-mac]
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download Windows Build
+        uses: actions/download-artifact@v4
+        with:
+          name: Slick-win-x64
+          path: release-assets
+
+      - name: Download macOS Build
+        uses: actions/download-artifact@v4
+        with:
+          name: Slick-mac
+          path: release-assets
+
+      - name: Determine Release Tag
+        id: tag
+        shell: bash
+        env:
+          REQUESTED_TAG: ${{ inputs.release_tag }}
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            echo "name=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          else
+            echo "name=$REQUESTED_TAG" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Write Checksums
+        shell: bash
+        working-directory: release-assets
+        run: |
+          set -euo pipefail
+          sha256sum Slick.exe Slick-win-x64.zip Slick-mac.zip Slick-mac.dmg > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.tag.outputs.name }}
+          name: "Slick ${{ steps.tag.outputs.name }}"
+          generate_release_notes: true
+          body: |
+            ## 다운로드
+
+            - Windows x64에서 `Slick.exe`를 바로 실행하거나 `Slick-win-x64.zip`을 풀고 실행해요.
+            - macOS 13 이상에서는 `Slick-mac.dmg`를 열어 Slick을 응용 프로그램 폴더로 옮기거나 `Slick-mac.zip`을 풀어요.
+            - Mac 앱은 임시 서명으로 배포해요. 처음 실행할 때 차단되면, 해당 메뉴를 제공하는 macOS에서는 Slick을 Control-클릭한 뒤 ‘열기’를 선택해요. ‘열기’가 없거나 계속 차단되면 실행을 한 번 시도한 뒤 시스템 설정 → 개인정보 보호 및 보안 → ‘그래도 열기’를 선택해요.
+            - 앱 안에서 자동으로 업데이트돼요(설정 → 일반에서 끌 수 있어요).
+
+            [Slick 안내 페이지](https://slick.ssamflow.com)
+          files: |
+            release-assets/Slick.exe
+            release-assets/Slick-win-x64.zip
+            release-assets/Slick-mac.zip
+            release-assets/Slick-mac.dmg
+            release-assets/SHA256SUMS.txt

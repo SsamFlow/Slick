@@ -1,0 +1,232 @@
+import AppKit
+import Foundation
+
+enum Target: String, CaseIterable, Identifiable, Codable {
+    case powerpoint, keynote, webslide
+
+    var id: Self { self }
+    var title: String {
+        switch self {
+        case .powerpoint: return "PowerPoint"
+        case .keynote: return "Keynote"
+        case .webslide: return "웹 슬라이드"
+        }
+    }
+    var subtitle: String {
+        switch self {
+        case .powerpoint: return "슬라이드 쇼"
+        case .keynote: return "프레젠테이션"
+        case .webslide: return "구글 슬라이드 · Canva"
+        }
+    }
+    var icon: String {
+        switch self {
+        case .powerpoint: return "p.square"
+        case .keynote: return "play.rectangle"
+        case .webslide: return "globe"
+        }
+    }
+    var bundleID: String? {
+        switch self {
+        case .powerpoint: return "com.microsoft.Powerpoint"
+        case .keynote: return "com.apple.iWork.Keynote"
+        case .webslide: return nil
+        }
+    }
+}
+
+enum SlideAction: String, CaseIterable, Identifiable, Codable {
+    case next, prev, black, first, last, toggle
+
+    var id: Self { self }
+    var label: String {
+        switch self {
+        case .next: return "다음 슬라이드"
+        case .prev: return "이전 슬라이드"
+        case .black: return "화면 가리기"
+        case .first: return "첫 슬라이드"
+        case .last: return "마지막 슬라이드"
+        case .toggle: return "켜기 / 일시정지"
+        }
+    }
+    var shortLabel: String {
+        switch self {
+        case .next: return "다음"
+        case .prev: return "이전"
+        case .first: return "처음"
+        case .last: return "마지막"
+        default: return label
+        }
+    }
+    var icon: String {
+        switch self {
+        case .next: return "play.fill"
+        case .prev: return "arrowtriangle.left.fill"
+        case .first: return "backward.end.fill"
+        case .last: return "forward.end.fill"
+        case .black: return "eye.slash"
+        case .toggle: return "power"
+        }
+    }
+}
+
+struct KeyMapping: Codable, Identifiable, Equatable {
+    var code: UInt16
+    var action: SlideAction
+    var id: UInt16 { code }
+}
+
+struct Settings: Codable, Equatable {
+    static let version = "1.1.0"
+    static let relayURL = "https://relay.ssamflow.com"
+    static let remoteBaseURL = "https://slick.ssamflow.com"
+
+    var active = true
+    var target: Target = .powerpoint
+    var monitorID: UInt32?
+    /// displayID가 바뀌어도(다시 꽂기 등) 같은 모니터를 찾도록 이름과 크기(포인트)를 함께 저장해요.
+    var monitorName: String?
+    var monitorWidth: Double?
+    var monitorHeight: Double?
+    var webURL = "https://docs.google.com/presentation/"
+    var webInteraction = false
+    var showOSD = true
+    var startAtLogin = false
+    var autoUpdate = true
+    var debounceMS = 250
+    var relayEnabled = true
+    var relayURL = Self.relayURL
+    var remoteBaseURL = Self.remoteBaseURL
+    var room = token(16)
+    var hostKey = token(32)
+    var clientID = "pc-" + token(12)
+    var keys: [KeyMapping] = [
+        .init(code: 121, action: .next),
+        .init(code: 116, action: .prev),
+        .init(code: 11, action: .black)
+    ]
+
+    var mobileURL: URL? {
+        guard var url = URLComponents(string: remoteBaseURL.trimmingCharacters(in: .whitespacesAndNewlines)),
+              ["http", "https"].contains(url.scheme?.lowercased() ?? ""),
+              url.host != nil else { return nil }
+        url.path = url.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        url.path = (url.path.isEmpty ? "" : "/" + url.path) + "/remote"
+        url.queryItems = [URLQueryItem(name: "r", value: room)]
+        url.fragment = nil
+        return url.url
+    }
+
+    mutating func renewRoom() {
+        room = Self.token(16)
+        hostKey = Self.token(32)
+    }
+
+    private static func token(_ length: Int) -> String {
+        let alphabet = Array("ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789")
+        return String((0..<length).compactMap { _ in alphabet.randomElement() })
+    }
+}
+
+extension Settings {
+    // 새 버전에서 칸이 늘거나 한 칸이 잘못돼도 나머지 설정(방 코드 등)은 그대로 읽어요.
+    init(from decoder: Decoder) throws {
+        self.init()
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        func read<T: Decodable>(_ key: CodingKeys, _ value: inout T) {
+            if let decoded = (try? container.decodeIfPresent(T.self, forKey: key)) ?? nil { value = decoded }
+        }
+        read(.active, &active)
+        read(.target, &target)
+        read(.monitorID, &monitorID)
+        read(.monitorName, &monitorName)
+        read(.monitorWidth, &monitorWidth)
+        read(.monitorHeight, &monitorHeight)
+        read(.webURL, &webURL)
+        read(.webInteraction, &webInteraction)
+        read(.showOSD, &showOSD)
+        read(.startAtLogin, &startAtLogin)
+        read(.autoUpdate, &autoUpdate)
+        read(.debounceMS, &debounceMS)
+        read(.relayEnabled, &relayEnabled)
+        read(.relayURL, &relayURL)
+        read(.remoteBaseURL, &remoteBaseURL)
+        read(.room, &room)
+        read(.hostKey, &hostKey)
+        read(.clientID, &clientID)
+        read(.keys, &keys)
+    }
+}
+
+struct SettingsStore {
+    var url: URL {
+        FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Application Support/Slick/settings.json")
+    }
+
+    func load() throws -> Settings {
+        do {
+            return try JSONDecoder().decode(Settings.self, from: Data(contentsOf: url))
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
+            let settings = Settings()
+            try save(settings)
+            return settings
+        }
+    }
+
+    func save(_ settings: Settings) throws {
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(),
+                                                withIntermediateDirectories: true,
+                                                attributes: [.posixPermissions: 0o700])
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        try encoder.encode(settings).write(to: url, options: .atomic)
+    }
+}
+
+struct Monitor: Identifiable, Equatable {
+    let id: UInt32
+    /// 화면에 보이는 번호(NSScreen.screens 순서 + 1). 설정 그림·메뉴·«화면 번호 보기»가 모두 이 번호를 써요.
+    let index: Int
+    let name: String
+    let primary: Bool
+    /// NSScreen.frame(전역 좌표, y가 위로 커져요).
+    let frame: CGRect
+
+    var resolution: String { "\(Int(frame.width.rounded())) × \(Int(frame.height.rounded()))" }
+
+    static func connected() -> [Monitor] {
+        NSScreen.screens.enumerated().compactMap { index, screen in
+            guard let id = screen.displayID else { return nil }
+            return Monitor(id: id, index: index + 1, name: screen.localizedName, primary: index == 0, frame: screen.frame)
+        }
+    }
+}
+
+extension NSScreen {
+    var displayID: UInt32? {
+        (deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value
+    }
+}
+
+struct SlideStatus {
+    var ready = false
+    var current: Int?
+    var total: Int?
+    var black = false
+    var detail = "발표를 시작해 주세요"
+
+    var page: String? {
+        guard let current, current > 0 else { return nil }
+        if let total, total > 0 { return "\(current) / \(total)" }
+        return "\(current)쪽"
+    }
+}
+
+struct LogEntry: Identifiable {
+    let id = UUID()
+    var date = Date()
+    let source: String
+    let detail: String
+    let success: Bool
+}
