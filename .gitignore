@@ -5,3 +5,14 @@ Docs/
 CLAUDE.md
 AGENTS.md
 agent.md
+
+# .NET 빌드 산출물
+desktop/bin/
+desktop/obj/
+*.user
+*.suo
+
+# Node / 웹 빌드 산출물
+remote-web/node_modules/
+remote-web/dist/
+remote-web/.wrangler/

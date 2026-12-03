@@ -1,0 +1,99 @@
+name: Build & Release Windows App
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: '릴리스 생성 시 사용할 태그 (예: v1.0.0, 비워두면 빌드만 실행)'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  build-web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: remote-web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: remote-web/package-lock.json
+      - run: npm ci
+      - run: npm run build
+
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Restore & Publish Single-File EXE
+        run: |
+          dotnet publish desktop/Slick.csproj `
+            -c Release `
+            -r win-x64 `
+            --self-contained true `
+            -p:PublishSingleFile=true `
+            -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:EnableCompressionInSingleFile=true `
+            -o publish/win-x64
+
+      - name: Package Portable Archive
+        shell: pwsh
+        run: |
+          if (-not (Test-Path publish/win-x64/Slick.exe)) { throw "Slick.exe not found" }
+          Compress-Archive -Path publish/win-x64/Slick.exe -DestinationPath publish/Slick-win-x64.zip
+
+      - name: Upload Build Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Slick-win-x64
+          path: |
+            publish/win-x64/Slick.exe
+            publish/Slick-win-x64.zip
+
+  release:
+    needs: [build-web, build-windows]
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download Windows Build
+        uses: actions/download-artifact@v4
+        with:
+          name: Slick-win-x64
+          path: release-assets
+
+      - name: Determine Release Tag
+        id: tag
+        shell: bash
+        run: |
+          if [[ "${{ github.ref }}" == refs/tags/* ]]; then
+            echo "name=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          else
+            echo "name=${{ inputs.release_tag }}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.tag.outputs.name }}
+          name: "Slick ${{ steps.tag.outputs.name }}"
+          generate_release_notes: true
+          files: |
+            release-assets/Slick.exe
+            release-assets/Slick-win-x64.zip

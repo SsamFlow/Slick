@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0F172A" />
+    <title>슬라이드 리모컨</title>
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <main class="remote-shell">
+      <header class="top-bar">
+        <div class="status-group">
+          <span id="status-dot" class="status-dot" aria-hidden="true"></span>
+          <div>
+            <p id="status-text" class="status-title">연결 중...</p>
+            <p id="slide-info" class="status-sub">PC 연결 대기</p>
+          </div>
+        </div>
+        <div class="top-actions">
+          <button id="reconnect-btn" type="button" class="chip-btn">재연결</button>
+          <button id="room-btn" type="button" class="chip-btn">연결 코드</button>
+        </div>
+      </header>
+
+      <section class="controls" aria-label="슬라이드 제어">
+        <button id="btn-next" type="button" class="primary-btn" data-action="next">
+          <span class="btn-icon" aria-hidden="true">&#9654;</span>
+          <span class="btn-label">다음 슬라이드</span>
+        </button>
+
+        <button id="btn-prev" type="button" class="secondary-btn" data-action="prev">
+          <span class="btn-icon" aria-hidden="true">&#9664;</span>
+          <span class="btn-label">이전 슬라이드</span>
+        </button>
+
+        <div class="utility-row">
+          <button id="btn-black" type="button" class="util-btn" data-action="black">블랙스크린</button>
+          <button id="btn-first" type="button" class="util-btn" data-action="first">처음으로</button>
+          <button id="btn-toggle" type="button" class="util-btn" data-action="toggle">일시정지</button>
+        </div>
+      </section>
+
+      <footer class="footer">
+        <small>Copyright &copy; 2026<span id="current-year"></span> SsamFlow. All rights reserved.</small>
+      </footer>
+    </main>
+
+    <dialog id="room-dialog" closedby="any" aria-labelledby="room-dialog-title">
+      <h1 id="room-dialog-title">연결 코드 입력</h1>
+      <form id="room-form" method="dialog" class="dialog-body">
+        <label for="room-input" class="field-label">PC 화면의 QR 코드 또는 방 코드</label>
+        <input id="room-input" type="text" autocomplete="off" placeholder="방 코드 입력" autofocus required />
+        <div class="dialog-actions">
+          <button type="button" id="dialog-cancel" class="chip-btn">닫기</button>
+          <button type="submit" class="save-btn">연결</button>
+        </div>
+      </form>
+    </dialog>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

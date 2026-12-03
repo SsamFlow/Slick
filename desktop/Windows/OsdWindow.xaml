@@ -1,0 +1,27 @@
+<Window x:Class="Slick.Windows.OsdWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        ShowActivated="False"
+        Topmost="True"
+        SizeToContent="WidthAndHeight">
+    <Border Background="#E6111827"
+            BorderBrush="#3338BDF8"
+            BorderThickness="1"
+            CornerRadius="12"
+            Padding="14,9"
+            Margin="8">
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <Ellipse x:Name="StatusDot" Width="8" Height="8" Fill="#38BDF8" Margin="0,0,8,0" />
+            <TextBlock x:Name="MessageText"
+                       Foreground="#F8FAFC"
+                       FontSize="13"
+                       FontWeight="SemiBold"
+                       Text="Slick 활성" />
+        </StackPanel>
+    </Border>
+</Window>
