@@ -24,10 +24,10 @@ struct SettingsView: View {
     @ViewState var tab: SettingsTab = .display
     var render = false
     var renderListening = false
-    @ViewState private var showLogs = false
-    @ViewState private var advanced = false
-    @ViewState private var copied = false
-    private var palette = Palette()
+    @ViewState var showLogs = false
+    @ViewState var advanced = false
+    @ViewState var copied = false
+    var palette = Palette()
     private var t: Theme { palette.theme }
 
     var body: some View {
@@ -534,7 +534,7 @@ private struct AddressField: View {
     @Binding var value: String
     let placeholder: String
     let width: CGFloat
-    @ViewState private var draft = ""
+    @ViewState var draft = ""
     @FocusState private var focused: Bool
 
     var body: some View {

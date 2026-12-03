@@ -12,7 +12,7 @@ struct MonitorMap: View {
     var width: CGFloat = 512
     var maxHeight: CGFloat = 140
     let choose: (Monitor) -> Void
-    private var palette = Palette()
+    var palette = Palette()
 
     init(monitors: [Monitor], selected: UInt32?, substitute: UInt32?, width: CGFloat = 512, maxHeight: CGFloat = 140,
          choose: @escaping (Monitor) -> Void) {

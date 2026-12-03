@@ -7,7 +7,7 @@ struct StatusDot: View {
     let active: Bool
     let error: Bool
     var ring = true
-    private var palette = Palette()
+    var palette = Palette()
 
     var body: some View {
         let theme = palette.theme
@@ -23,7 +23,7 @@ struct StatusDot: View {
 
 struct WindowStrip: View {
     let title: String
-    private var palette = Palette()
+    var palette = Palette()
 
     var body: some View {
         let t = palette.theme
@@ -45,7 +45,7 @@ struct WindowStrip: View {
 
 struct ConnectionPill: View {
     @ObservedObject var model: SlickModel
-    private var palette = Palette()
+    var palette = Palette()
 
     var body: some View {
         let t = palette.theme
@@ -65,9 +65,9 @@ struct QRView: View {
     static let size = CGSize(width: 340, height: 402)
     @ObservedObject var model: SlickModel
     var render = false
-    @ViewState private var copied = false
-    @ViewState private var confirm = false
-    private var palette = Palette()
+    @ViewState var copied = false
+    @ViewState var confirm = false
+    var palette = Palette()
 
     var body: some View {
         let t = palette.theme
@@ -152,8 +152,8 @@ struct TrayView: View {
     var render = false
     var dismiss: () -> Void = {}
     var quit: () -> Void = {}
-    @ViewState private var hover: String?
-    private var palette = Palette()
+    @ViewState var hover: String?
+    var palette = Palette()
     private var t: Theme { palette.theme }
 
     var body: some View {
@@ -354,7 +354,7 @@ enum SystemPane: String {
 struct PermissionView: View {
     @ObservedObject var model: SlickModel
     var close: () -> Void
-    private var palette = Palette()
+    var palette = Palette()
 
     var body: some View {
         let t = palette.theme

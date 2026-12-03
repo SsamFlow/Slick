@@ -105,7 +105,7 @@ struct SlickSwitch: View {
     @Binding var value: Bool
     let label: String
     var large = false
-    private var palette = Palette()
+    var palette = Palette()
 
     var body: some View {
         Toggle(isOn: $value) { Text(label) }
