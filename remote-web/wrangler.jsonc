@@ -5,6 +5,10 @@
   "routes": [{ "pattern": "slick.ssamflow.com", "custom_domain": true }],
   "assets": {
     "directory": "./dist",
-    "not_found_handling": "single-page-application"
+    // dist/remote/index.html 을 /remote 로 바로 보여 줘요(QR 주소 /remote?r=.. 는 넘겨주기 없이 열림).
+    // /remote/ 처럼 끝에 / 가 붙으면 /remote 로 넘겨줘요.
+    "html_handling": "drop-trailing-slash",
+    // 없는 주소는 dist/404.html 을 404 상태로 보여 줘요.
+    "not_found_handling": "404-page"
   }
 }

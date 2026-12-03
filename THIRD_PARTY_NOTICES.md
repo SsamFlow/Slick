@@ -1,5 +1,17 @@
 # 타사 구성 요소
 
+Slick 코드 자체는 [MIT 라이선스](LICENSE)예요. 아래 구성 요소는 각자의 라이선스를 따라요.
+
+## Windows 앱 패키지
+
+- [QRCoder 1.6.0](https://github.com/codebude/QRCoder): MIT 라이선스.
+- [Microsoft.Web.WebView2 1.0.2903.40](https://www.nuget.org/packages/Microsoft.Web.WebView2): Microsoft WebView2 SDK 라이선스(BSD 형식, 재배포 허용). WebView2 런타임은 Windows에 설치된 것을 써요.
+- .NET 8 런타임(단일 파일에 포함): MIT 라이선스, © .NET Foundation and Contributors.
+
+## 휴대폰 리모컨 웹
+
+- [socket.io-client 4.8.1](https://github.com/socketio/socket.io): MIT 라이선스.
+
 ## Pretendard 1.3.9
 
 - [공식 릴리스](https://github.com/orioncactus/pretendard/releases/tag/v1.3.9)

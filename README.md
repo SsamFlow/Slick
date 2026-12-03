@@ -1,30 +1,103 @@
+<div align="center">
+
+<img src="desktop/Assets/slick-icon.png" width="112" alt="Slick 아이콘">
+
 # Slick
 
-모니터 1에서 다른 작업을 방해받지 않고 모니터 2의 프레젠테이션 슬라이드를 제어하는 Windows 트레이 및 macOS 메뉴 막대 도구입니다.
+**모니터 1에서 일하면서 모니터 2 발표 슬라이드를 넘겨요**
 
-## 주요 기능
-- **시스템 트레이 상주**: 좌클릭 한 번으로 즉시 `활성 ↔ 일시정지` 전환 (`Ctrl + Alt + P` 전역 단축키 지원)
-- **포커스 유지 슬라이드 제어**:
-  - **PowerPoint COM 제어**: 활성 창 포커스를 뺏지 않고 슬라이드 쇼 이동 및 블랙스크린 전환
-  - **웹 슬라이드 뷰어**: 모니터 2에 포커스 비침투(`WS_EX_NOACTIVATE`) WebView2 창을 띄워 구글 슬라이드·Canva·웹 발표 제어
-- **프리젠터 키 매핑 및 연타 방지**: 키 감지 추가, `Ctrl/Alt` 단축키 자동 통과, 디바운스 설정
-- **모바일 QR 보조 리모컨**: `ssamflow-relay`를 통해 스마트폰 QR 스캔만으로 실시간 원격 제어
+쓰던 창의 포커스를 빼앗지 않고 프리젠터나 휴대폰으로 PowerPoint·Keynote·웹 슬라이드를 넘기는 Windows·맥 도구예요.
 
-## 설치 및 실행
+[![최신 버전](https://img.shields.io/github/v/release/SsamFlow/Slick?label=%EC%B5%9C%EC%8B%A0%20%EB%B2%84%EC%A0%84&color=3f55de)](https://github.com/SsamFlow/Slick/releases/latest)
+[![라이선스](https://img.shields.io/badge/%EB%9D%BC%EC%9D%B4%EC%84%A0%EC%8A%A4-MIT-0891a5)](LICENSE)
 
-### Windows
+[**Windows용 받기**](https://github.com/SsamFlow/Slick/releases/latest/download/Slick.exe) · [**맥용 받기**](https://github.com/SsamFlow/Slick/releases/latest/download/Slick-mac.dmg) · [안내 페이지](https://slick.ssamflow.com) · [모든 버전](https://github.com/SsamFlow/Slick/releases)
 
-1. [Releases](https://github.com/SsamFlow/Slick/releases) 페이지에서 `Slick.exe`를 내려받아 실행합니다.
-2. 작업 표시줄 트레이 아이콘을 좌클릭해 켜고 끄며, 우클릭 메뉴에서 대상 모드(PowerPoint / 웹 슬라이드), QR 리모컨, 설정을 열 수 있습니다.
+<br>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="remote-web/public/screens/windows/settings-display-dark.webp">
+  <img src="remote-web/public/screens/windows/settings-display.webp" width="760" alt="Slick 설정 창: 켜짐 상태, PowerPoint 선택, 모니터 3대 중 발표 모니터 지정">
+</picture>
+
+</div>
+
+## 이런 걸 할 수 있어요
+
+| | |
+|---|---|
+| **포커스는 그대로** | 모니터 1에서 글을 쓰거나 검색하던 창을 빼앗지 않고 모니터 2 슬라이드만 넘겨요. 넘길 때 작업 화면 구석에 작은 알림이 떠요. |
+| **PowerPoint · Keynote · 웹 슬라이드** | PowerPoint 슬라이드 쇼(Windows·맥), Keynote(맥), 구글 슬라이드·Canva 같은 웹 발표를 넘겨요. |
+| **프리젠터 키 등록** | 프리젠터 버튼을 눌러 바로 등록해요. Ctrl·Alt·⌘ 조합 단축키는 그대로 통과하고, 연타도 막아요. |
+| **휴대폰 리모컨** | QR을 찍으면 앱 설치 없이 휴대폰이 리모컨이 돼요. |
+| **모니터 지정** | 모니터가 3대 이상이어도 발표 모니터를 골라요. 다시 꽂아도 같은 모니터를 기억하고, «화면 번호 보기»로 바로 확인해요. |
+| **자동 업데이트** | 새 버전을 받아 두었다가 발표가 끝난 뒤에 바꿔요. 설정에서 끄거나 직접 확인할 수 있어요. |
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="remote-web/public/screens/windows/settings-keys-listening-dark.webp">
+        <img src="remote-web/public/screens/windows/settings-keys-listening.webp" alt="프리젠터 키 등록 화면">
+      </picture>
+      <br><sub>프리젠터 버튼을 눌러 키를 등록해요</sub>
+    </td>
+    <td width="50%" align="center">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="remote-web/public/screens/windows/settings-general-dark.webp">
+        <img src="remote-web/public/screens/windows/settings-general.webp" alt="업데이트 확인과 자동 업데이트 설정">
+      </picture>
+      <br><sub>업데이트 확인과 자동 업데이트</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="remote-web/public/screens/mac/settings-display-dark.webp">
+        <img src="remote-web/public/screens/mac/settings-display.webp" alt="맥 앱 설정 창">
+      </picture>
+      <br><sub>맥 앱 · PowerPoint와 Keynote</sub>
+    </td>
+    <td align="center">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="remote-web/public/screens/windows/qr-dark.webp">
+        <img src="remote-web/public/screens/windows/qr.webp" width="300" alt="휴대폰 리모컨 QR 창">
+      </picture>
+      <br><sub>QR을 찍으면 휴대폰이 리모컨이 돼요</sub>
+    </td>
+  </tr>
+</table>
+
+## 설치
+
+### Windows 10·11
+
+1. [`Slick.exe`](https://github.com/SsamFlow/Slick/releases/latest/download/Slick.exe)를 받아 실행해요. 설치 과정은 없어요.
+2. «Windows의 PC 보호» 창이 뜨면 **추가 정보 → 실행**을 눌러요(서명 없는 앱이라 처음 한 번 떠요).
+3. 작업 표시줄 트레이의 Slick 아이콘을 왼쪽 클릭하면 켜고 꺼요. **Ctrl + Alt + P**로도 돼요. 오른쪽 클릭 메뉴에서 대상·발표 모니터·휴대폰 리모컨·설정을 열어요.
 
 ### macOS 13 이상
 
-1. [Releases](https://github.com/SsamFlow/Slick/releases)에서 `Slick-mac.dmg`를 열어 Slick을 응용 프로그램 폴더로 옮기거나 `Slick-mac.zip`을 풉니다.
-2. 임시 서명 앱의 첫 실행이 차단되면, 실행을 한 번 시도한 뒤 **시스템 설정 → 개인정보 보호 및 보안 → 그래도 열기**를 선택합니다. 해당 메뉴를 제공하는 macOS에서는 Slick을 Control-클릭하고 **열기**를 선택할 수 있습니다.
-3. Slick의 안내에 따라 **손쉬운 사용**을 허용합니다. PowerPoint 또는 Keynote의 슬라이드 쇼를 처음 제어할 때는 **자동화**를 허용합니다.
-4. 메뉴 막대의 Slick 아이콘을 클릭해 발표 대상을 고릅니다. **⌃⌥P**로 켜고 끌 수 있고, **휴대폰 리모컨…**에서 QR을 엽니다.
+1. [`Slick-mac.dmg`](https://github.com/SsamFlow/Slick/releases/latest/download/Slick-mac.dmg)를 열어 Slick을 응용 프로그램 폴더로 옮겨요.
+2. 처음 열 때 막히면 Slick을 **Control-클릭 → 열기**를 눌러요. 메뉴가 없으면 한 번 실행한 뒤 **시스템 설정 → 개인정보 보호 및 보안 → 그래도 열기**를 눌러요.
+3. 안내에 따라 **손쉬운 사용**을 허용해요. PowerPoint나 Keynote를 처음 넘길 때는 **자동화**를 허용해요.
+4. 메뉴 막대의 Slick 아이콘에서 켜고 끄고, **⌃⌥P**로도 돼요.
 
-## 개발 및 배포 구조
-- `desktop/`: C# .NET 8 WPF + WinForms 트레이 + WebView2 Windows 앱 (`GitHub Actions`로 단일 `Slick.exe` 자동 빌드 및 릴리스)
-- `mac/`: Swift Package Manager 기반 메뉴 막대 앱. `swift build --package-path mac`으로 빌드하고 `mac/scripts/package.sh`로 앱 및 배포 파일을 만듭니다.
-- `remote-web/`: 모바일 QR 리모컨 웹앱 (`Cloudflare Workers` 정적 자산 배포용)
+## 직접 빌드하기
+
+| 폴더 | 내용 | 빌드 |
+|---|---|---|
+| `desktop/` | Windows 앱 (.NET 8 WPF, WebView2) | `dotnet publish desktop/Slick.csproj -c Release -r win-x64` |
+| `mac/` | 맥 메뉴 막대 앱 (Swift, SwiftUI) | `mac/scripts/package.sh` |
+| `remote-web/` | 안내 페이지와 휴대폰 리모컨 (Vite, Cloudflare Workers) | `cd remote-web && npm ci && npm run build` |
+
+`v*` 태그를 올리면 GitHub Actions가 Windows·맥 앱을 빌드해 릴리스에 올리고, 무결성 확인용 `SHA256SUMS.txt`를 함께 첨부해요. 앱 버전은 태그에서 자동으로 정해져요.
+
+## 저작권과 라이선스
+
+- Slick 코드는 [MIT 라이선스](LICENSE)로 공개해요. 자유롭게 쓰고 고치고 나눌 수 있어요.
+- «Slick»·«SsamFlow» 이름과 로고·아이콘은 MIT 라이선스에 들어가지 않아요. 고쳐서 따로 배포할 때는 다른 이름과 아이콘을 써 주세요.
+- Pretendard 글꼴(SIL OFL 1.1), QRCoder, WebView2 SDK 등 포함된 구성 요소는 각자의 라이선스를 따라요. [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)에 정리했어요.
+- PowerPoint는 Microsoft, Keynote는 Apple의 상표예요. Slick은 두 회사와 관계없는 도구예요.
+
+<div align="center"><sub>Copyright © 2026 SsamFlow</sub></div>
