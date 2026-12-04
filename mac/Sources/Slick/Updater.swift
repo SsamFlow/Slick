@@ -318,6 +318,15 @@ final class Updater: ObservableObject {
         return bundle
     }
 
+    static var isRelaunch: Bool {
+        if CommandLine.arguments.contains("--updated") { return true }
+        // 예전 도우미는 인자를 넘기지 않아요. 새 번들과 설치 중 만든 백업이 함께 있으면 재실행으로 봐요.
+        guard let bundle = replaceableBundle else { return false }
+        let manager = FileManager.default
+        return manager.fileExists(atPath: bundle.appendingPathExtension("old").path) &&
+            manager.fileExists(atPath: updatesFolder.appendingPathComponent("apply.sh").path)
+    }
+
     private func cleanUp() {
         let manager = FileManager.default
         if let bundle = Self.replaceableBundle {
@@ -340,19 +349,19 @@ final class Updater: ObservableObject {
     fi
     /bin/rm -rf "$old"
     if ! /bin/mv "$app" "$old"; then
-        /usr/bin/open "$app"
+        /usr/bin/open -g "$app" --args --updated
         exit 1
     fi
     if /bin/mv "$new" "$app"; then
         /usr/bin/xattr -dr com.apple.quarantine "$app" 2>/dev/null
-        if /usr/bin/open "$app"; then
+        if /usr/bin/open -g "$app" --args --updated; then
             exit 0
         fi
     fi
     echo "새 버전을 열지 못해 이전 버전으로 되돌려요"
     /bin/rm -rf "$app"
     /bin/mv "$old" "$app"
-    /usr/bin/open "$app"
+    /usr/bin/open -g "$app" --args --updated
     exit 1
     """
 

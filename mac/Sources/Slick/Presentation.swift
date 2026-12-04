@@ -225,6 +225,7 @@ final class WebPresentation: NSObject, WKNavigationDelegate, WKUIDelegate {
             // 1) Reveal.js는 API로 넘겨요. 2) 그 밖에는 진짜 키 이벤트를 웹뷰에 보내요(Canva 등은 스크립트로 만든 키를 무시해요).
             // 3) 진짜 키를 보낼 수 없을 때만 예전 스크립트 키로 대신해요. 한 번 넘길 때 한 길만 써요.
             let reveal = try? await web.evaluateJavaScript(Self.revealScript(action)) as? String
+            try Task.checkCancellation()
             if reveal != "reveal", !sendNativeKey(action) {
                 let result = try await web.evaluateJavaScript(Self.navigationScript(action)) as? String
                 if result == "unavailable" {

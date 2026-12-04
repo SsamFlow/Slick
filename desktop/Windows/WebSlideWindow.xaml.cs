@@ -108,7 +108,9 @@ public partial class WebSlideWindow : Window
         if (string.IsNullOrWhiteSpace(url)) return false;
         string trimmed = url.Trim();
         string withScheme = trimmed.Contains("://") ? trimmed : "https://" + trimmed;
-        if (!Uri.TryCreate(withScheme, UriKind.Absolute, out var parsed)) return false;
+        if (!Uri.TryCreate(withScheme, UriKind.Absolute, out var parsed) ||
+            parsed.Scheme is not ("http" or "https") || string.IsNullOrEmpty(parsed.Host))
+            return false;
         if (parsed.Host.Equals("docs.google.com", StringComparison.OrdinalIgnoreCase) &&
             parsed.AbsolutePath.StartsWith("/presentation", StringComparison.OrdinalIgnoreCase) &&
             !parsed.AbsolutePath.Contains("/d/", StringComparison.OrdinalIgnoreCase))

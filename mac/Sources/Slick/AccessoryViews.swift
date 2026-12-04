@@ -176,6 +176,11 @@ struct TrayView: View {
             ForEach(Target.allCases) { target in
                 item(target.title, mode: true, checked: model.settings.target == target) { model.select(target) }
             }
+            if model.settings.usesWebViewer {
+                item(model.webOpen ? "웹 발표 창 닫기" : "웹 발표 창 열기") {
+                    if model.webOpen { model.hideWeb() } else { model.showWeb() }
+                }
+            }
             separator
             monitorSection
             separator

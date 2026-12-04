@@ -39,8 +39,12 @@ struct SettingsView: View {
                 VStack(spacing: 0) {
                     statusCard.padding(.bottom, 16)
                     if render {
-                        tabContent.padding(3)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                        GeometryReader { viewport in
+                            tabContent.padding(3)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(width: viewport.size.width, height: viewport.size.height, alignment: .topLeading)
+                                .clipped()
+                        }
                     } else {
                         ScrollView {
                             tabContent.frame(maxWidth: .infinity, alignment: .topLeading)
@@ -160,15 +164,11 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 8) {
                 heading("무엇을 넘길까요?")
-                // 4개를 2×2로 놓아요(한 줄 4개는 이름이 잘려요).
-                let targets = Target.allCases
-                VStack(spacing: 8) {
-                    ForEach(Array(stride(from: 0, to: targets.count, by: 2)), id: \.self) { start in
-                        HStack(spacing: 8) {
-                            ForEach(targets[start..<min(start + 2, targets.count)]) { targetCard($0) }
-                        }
-                    }
+                HStack(spacing: 8) {
+                    targetCard(.powerpoint)
+                    targetCard(.keynote)
                 }
+                targetCard(.other)
             }
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
@@ -191,11 +191,9 @@ struct SettingsView: View {
                 if model.settings.target.usesAutomation {
                     Text("Keynote·PowerPoint의 발표 모니터 설정을 따라요")
                         .font(SlickFont.size(12)).foregroundStyle(t.ink3)
-                } else if model.settings.target == .other {
-                    Text("이 모니터에서 맨 앞에 있는 창을 넘겨요")
-                        .font(SlickFont.size(12)).foregroundStyle(t.ink3)
                 }
             }
+            if model.settings.target == .other { otherOptions }
             VStack(spacing: 0) {
                 row("포커스 지키기", "발표 화면과 넘김 알림이 작업 창의 포커스를 유지해요") {
                     Image(systemName: "checkmark.shield").foregroundStyle(t.ok)
@@ -205,8 +203,6 @@ struct SettingsView: View {
                     SlickSwitch(value: model.binding(\.showOSD), label: "넘길 때 작은 알림")
                 }
             }.modifier(Card(theme: t))
-            if model.settings.target == .webslide { webOptions }
-            if model.settings.target == .other { otherOptions }
         }
     }
 
@@ -237,28 +233,37 @@ struct SettingsView: View {
         .accessibilityAddTraits(chosen ? .isSelected : [])
     }
 
-    /// 다른 프로그램: 지금 잡힌 창과 넘기는 방식.
     private var otherOptions: some View {
         VStack(alignment: .leading, spacing: 6) {
             VStack(spacing: 0) {
-                row("넘길 창", model.slide.name == nil ? model.slide.detail : nil) {
-                    if let name = model.slide.name {
-                        Text(name).font(SlickFont.size(13, weight: .semibold)).foregroundStyle(t.brand)
-                            .lineLimit(1).truncationMode(.middle).frame(maxWidth: 250, alignment: .trailing)
-                    }
-                    Button("다시 찾기") { model.refresh() }
-                        .buttonStyle(SettingsButtonStyle(theme: t))
+                row("주소로 직접 띄우기", nil) {
+                    SlickSwitch(value: model.binding(\.openOtherByAddress), label: "주소로 직접 띄우기")
                 }
                 rule
-                row("넘기는 방식", model.settings.otherSendMode == .quiet
-                    ? "앞으로 가져오지 않고 그 앱에 키만 보내요"
-                    : "잠깐 그 앱을 앞으로 가져왔다 돌아와요") {
-                    SegmentPicker(options: OtherSendMode.allCases, selection: model.binding(\.otherSendMode),
-                                  title: \.title, theme: t)
+                if model.settings.usesWebViewer {
+                    webOptions
+                } else {
+                    row("넘길 창", model.slide.name == nil ? model.slide.detail : nil) {
+                        if let name = model.slide.name {
+                            Text(name).font(SlickFont.size(13, weight: .semibold)).foregroundStyle(t.brand)
+                                .lineLimit(1).truncationMode(.middle).frame(maxWidth: 250, alignment: .trailing)
+                        }
+                        Button("다시 찾기") { model.refresh() }
+                            .buttonStyle(SettingsButtonStyle(theme: t))
+                    }
+                    rule
+                    row("넘기는 방식", model.settings.otherKeyMethod == .quiet
+                        ? "앞으로 가져오지 않아요 · 브라우저는 안 될 수 있어요"
+                        : "잠깐 앞으로 가져왔다 돌아와요 · 대부분 앱에서 돼요") {
+                        SegmentPicker(options: OtherSendMode.allCases, selection: model.binding(\.otherKeyMethod),
+                                      title: \.title, theme: t)
+                    }
                 }
             }.modifier(Card(theme: t))
-            Text("같은 앱 창이 작업 모니터에도 있거나 조용히로 안 넘어가면 «확실하게»를 골라 주세요")
-                .font(SlickFont.size(12)).foregroundStyle(t.ink3)
+            if !model.settings.usesWebViewer {
+                Text("같은 앱 창이 작업 모니터에도 있거나 조용히로 안 넘어가면 «확실하게»를 골라 주세요")
+                    .font(SlickFont.size(12)).foregroundStyle(t.ink3)
+            }
         }
     }
 
@@ -283,11 +288,11 @@ struct SettingsView: View {
 
     private var webOptions: some View {
         VStack(alignment: .leading, spacing: 0) {
-            row("웹 슬라이드 주소", nil) {
-                AddressField(value: model.binding(\.webURL), placeholder: "https://", width: 265)
+            row("발표 주소", nil) {
+                AddressField(value: model.binding(\.webURL), placeholder: "https://", width: 265, emptyValue: "")
             }
             rule
-            row("웹 발표 창", nil) {
+            row("웹 발표 창", model.slide.detail) {
                 Button(model.webOpen ? "창 닫기" : "창 열기") {
                     if model.webOpen { model.hideWeb() } else { model.showWeb() }
                 }.buttonStyle(SettingsButtonStyle(theme: t))
@@ -296,7 +301,7 @@ struct SettingsView: View {
             row("직접 클릭 허용", "웹페이지에 로그인하거나 발표를 시작할 때 켜 주세요") {
                 SlickSwitch(value: model.binding(\.webInteraction), label: "직접 클릭 허용")
             }
-        }.modifier(Card(theme: t))
+        }
     }
 
     private var keys: some View {
@@ -406,8 +411,8 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 12) {
             heading("실행 및 권한")
             VStack(spacing: 0) {
-                row("로그인할 때 실행", model.loginNote) {
-                    SlickSwitch(value: model.binding(\.startAtLogin), label: "로그인할 때 실행")
+                row("로그인 시 실행", model.loginNote) {
+                    SlickSwitch(value: model.binding(\.startAtLogin), label: "로그인 시 실행")
                 }
                 rule
                 row("손쉬운 사용", model.inputReady ? "프리젠터 키를 사용할 수 있어요" : "프리젠터 키를 받으려면 권한이 필요해요") {
@@ -612,6 +617,7 @@ private struct AddressField: View {
     @Binding var value: String
     let placeholder: String
     let width: CGFloat
+    var emptyValue: String? = nil
     @ViewState var draft = ""
     @FocusState private var focused: Bool
 
@@ -628,7 +634,7 @@ private struct AddressField: View {
 
     private func commit() {
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        let next = text.isEmpty ? placeholder : text
+        let next = text.isEmpty ? (emptyValue ?? placeholder) : text
         if next != value { value = next }
         draft = next
     }

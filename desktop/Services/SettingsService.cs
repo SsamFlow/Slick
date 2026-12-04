@@ -51,8 +51,14 @@ public sealed class SettingsService
                     if (string.IsNullOrWhiteSpace(loaded.ClientId))
                         loaded.ClientId = $"pc-{AppSettings.GenerateToken(12)}";
                     loaded.KeyMappings ??= AppSettings.CreateDefaultMappings();
-                    // 예전 기본값(구글 슬라이드 첫 화면)은 로그인 화면이 떠서 비워 둬요.
-                    if (!Slick.Windows.WebSlideWindow.IsUsableSlideUrl(loaded.WebSlideUrl))
+                    if (loaded.TargetMode == TargetMode.WebSlide)
+                    {
+                        loaded.TargetMode = TargetMode.OtherApp;
+                        loaded.OpenOtherAppByAddress = true;
+                    }
+                    // 직접 띄우기를 쓰던 주소는 창에서 확인하고 고칠 수 있게 남겨 둬요.
+                    if (!loaded.OpenOtherAppByAddress &&
+                        !Slick.Windows.WebSlideWindow.IsUsableSlideUrl(loaded.WebSlideUrl))
                         loaded.WebSlideUrl = "";
                     return loaded;
                 }
@@ -82,6 +88,7 @@ public sealed class SettingsService
         return new AppSettings
         {
             TargetMonitorIndex = 1,
+            StartWithWindows = !InstallPaths.IsPortable && InstallService.IsInstalledCopy(Environment.ProcessPath),
             KeyMappings = new Dictionary<int, SlideAction>
             {
                 [0x22] = SlideAction.Next, // PageDown

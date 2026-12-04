@@ -4,6 +4,7 @@ namespace Slick.Services;
 
 public static class StartupService
 {
+    internal const string AutostartArgument = "--autostart";
     private const string RunKeyPath = InstallPaths.RunKeyPath;
     private const string AppName = InstallPaths.RunValueName;
 
@@ -20,14 +21,16 @@ public static class StartupService
             return;
         }
 
-        using RegistryKey? key = Registry.CurrentUser.OpenSubKey(RunKeyPath, writable: true);
+        using RegistryKey? key = enabled
+            ? Registry.CurrentUser.CreateSubKey(RunKeyPath)
+            : Registry.CurrentUser.OpenSubKey(RunKeyPath, writable: true);
         if (key is null) return;
 
         if (enabled)
         {
             string? exePath = Environment.ProcessPath;
             if (string.IsNullOrWhiteSpace(exePath)) return;
-            string command = $"\"{exePath}\" --minimized";
+            string command = $"\"{exePath}\" {AutostartArgument}";
             if (!string.Equals(key.GetValue(AppName) as string, command, StringComparison.OrdinalIgnoreCase))
                 key.SetValue(AppName, command);
         }

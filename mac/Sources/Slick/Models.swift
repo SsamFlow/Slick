@@ -2,14 +2,13 @@ import AppKit
 import Foundation
 
 enum Target: String, CaseIterable, Identifiable, Codable {
-    case powerpoint, keynote, webslide, other
+    case powerpoint, keynote, other
 
     var id: Self { self }
     var title: String {
         switch self {
         case .powerpoint: return "PowerPoint"
         case .keynote: return "Keynote"
-        case .webslide: return "웹 슬라이드"
         case .other: return "다른 프로그램"
         }
     }
@@ -17,7 +16,6 @@ enum Target: String, CaseIterable, Identifiable, Codable {
         switch self {
         case .powerpoint: return "슬라이드 쇼"
         case .keynote: return "프레젠테이션"
-        case .webslide: return "구글 슬라이드 · Canva"
         case .other: return "PDF·브라우저·Canva 발표 등 발표 모니터에 띄운 창"
         }
     }
@@ -25,7 +23,6 @@ enum Target: String, CaseIterable, Identifiable, Codable {
         switch self {
         case .powerpoint: return "p.square"
         case .keynote: return "play.rectangle"
-        case .webslide: return "globe"
         case .other: return "macwindow"
         }
     }
@@ -33,7 +30,7 @@ enum Target: String, CaseIterable, Identifiable, Codable {
         switch self {
         case .powerpoint: return "com.microsoft.Powerpoint"
         case .keynote: return "com.apple.iWork.Keynote"
-        case .webslide, .other: return nil
+        case .other: return nil
         }
     }
     /// AppleScript로 제어하는 앱(자동화 권한이 필요해요).
@@ -93,12 +90,14 @@ struct Settings: Codable, Equatable {
     var monitorName: String?
     var monitorWidth: Double?
     var monitorHeight: Double?
+    var openOtherByAddress = false
+    var usesWebViewer: Bool { target == .other && openOtherByAddress }
     var webURL = ""
     var webInteraction = false
     /// «다른 프로그램» 넘기는 방식: 조용히(기본) / 확실하게(잠깐 앞으로 가져왔다 돌아와요).
-    var otherSendMode: OtherSendMode = .quiet
+    var otherKeyMethod: OtherSendMode = .reliable
     var showOSD = true
-    var startAtLogin = false
+    var startAtLogin = true
     var autoUpdate = true
     var debounceMS = 250
     var relayEnabled = true
@@ -144,16 +143,24 @@ extension Settings {
             if let decoded = (try? container.decodeIfPresent(T.self, forKey: key)) ?? nil { value = decoded }
         }
         read(.active, &active)
-        read(.target, &target)
+        read(.openOtherByAddress, &openOtherByAddress)
+        if let rawTarget = try? container.decode(String.self, forKey: .target) {
+            if rawTarget == "webslide" {
+                target = .other
+                openOtherByAddress = true
+            } else if let savedTarget = Target(rawValue: rawTarget) {
+                target = savedTarget
+            }
+        }
         read(.monitorID, &monitorID)
         read(.monitorName, &monitorName)
         read(.monitorWidth, &monitorWidth)
         read(.monitorHeight, &monitorHeight)
         read(.webURL, &webURL)
-        // 예전 기본값(구글 슬라이드 첫 화면)은 로그인 화면이 떠서 비워 둬요.
-        if !WebPresentation.isUsableSlideURL(webURL) { webURL = "" }
+        // 직접 띄우기를 쓰던 주소는 창에서 확인하고 고칠 수 있게 남겨 둬요.
+        if !openOtherByAddress, !WebPresentation.isUsableSlideURL(webURL) { webURL = "" }
         read(.webInteraction, &webInteraction)
-        read(.otherSendMode, &otherSendMode)
+        read(.otherKeyMethod, &otherKeyMethod)
         read(.showOSD, &showOSD)
         read(.startAtLogin, &startAtLogin)
         read(.autoUpdate, &autoUpdate)

@@ -91,12 +91,11 @@ final class Relay {
     }
 
     func publish(active: Bool, target: Target, status: SlideStatus) {
-        var label = status.page ?? (status.ready ? "웹 슬라이드 실행 중" : "대기 중")
+        var label = status.page ?? "대기 중"
         if target == .keynote { label = "Keynote · " + label }
-        if target == .other { label = status.name ?? "넘길 창 없음" }
+        if target == .other { label = status.name ?? status.detail }
         let mode: String
         switch target {
-        case .webslide: mode = "webslide"
         case .other: mode = "other"
         case .powerpoint, .keynote: mode = "powerpoint"
         }

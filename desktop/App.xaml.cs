@@ -80,12 +80,13 @@ public partial class App : Application
             return;
         }
 
+        bool quietLaunch = InstallService.IsQuietLaunch(args);
         var mutex = new Mutex(true, SingleInstance.MutexName, out bool createdNew);
         if (!createdNew)
         {
             mutex.Dispose();
             // 실행 중인 Slick이 설정 창을 열어요. 신호를 못 받는 예전 버전이면 안내만 해요.
-            if (!SingleInstance.Signal(SingleInstance.ShowEventName))
+            if (!quietLaunch && !SingleInstance.Signal(SingleInstance.ShowEventName))
             {
                 MessageBox.Show("Slick이 이미 실행 중이에요. 작업 표시줄 트레이 아이콘을 확인해 주세요.",
                     "Slick", MessageBoxButton.OK, MessageBoxImage.Information);
@@ -110,10 +111,14 @@ public partial class App : Application
 
         _coordinator = new SlideCoordinator();
 
-        bool minimized = InstallService.HasArgument(args, InstallService.MinimizedArgument);
-        if (!minimized)
+        if (!quietLaunch)
+        {
+            if (_coordinator.Settings.UsesWebViewer && WebSlideWindow.IsUsableSlideUrl(_coordinator.Settings.WebSlideUrl))
+                _coordinator.OpenOrUpdateWebSlideWindow();
+            _coordinator.ShowSettingsWindow();
             _coordinator.NotifyStarted();
-        if (installed && !minimized && InstallService.PendingNoticeSource() is { } source)
+        }
+        if (installed && !quietLaunch && InstallService.PendingNoticeSource() is { } source)
         {
             InstallService.MarkNoticeShown();
             ShowInstalledNotice(source);

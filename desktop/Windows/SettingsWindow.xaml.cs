@@ -350,7 +350,7 @@ public partial class SettingsWindow : Window
         RelayConnectionState relayState = relay?.State ?? RelayConnectionState.Connected;
         int count = relay?.ConnectedRemotesCount ?? 1;
         TargetMode mode = settings.TargetMode;
-        bool webMode = mode == TargetMode.WebSlide;
+        bool webMode = settings.UsesWebViewer;
         bool otherMode = mode == TargetMode.OtherApp;
         MonitorTarget target = MonitorService.Resolve(settings, _monitors);
         MonitorInfo? current = target.Monitor;
@@ -371,9 +371,9 @@ public partial class SettingsWindow : Window
             : TrayIconService.ModeLabel(mode);
         SummaryText.Text = $"{modeSummary} · {monitorText} · 휴대폰 {count}대 연결";
         PowerPointMode.IsChecked = mode == TargetMode.PowerPoint;
-        WebMode.IsChecked = webMode;
         OtherAppMode.IsChecked = otherMode;
-        OtherAppModeHint.Text = $"PDF·브라우저·Canva 발표 등 모니터 {current?.Number ?? 2}에 띄운 창";
+        OpenByAddressSwitch.IsChecked = settings.OpenOtherAppByAddress;
+        ExternalAppOptions.Visibility = webMode ? Visibility.Collapsed : Visibility.Visible;
         WebPanel.Visibility = webMode ? Visibility.Visible : Visibility.Collapsed;
         PowerPointPanel.Visibility = mode == TargetMode.PowerPoint ? Visibility.Visible : Visibility.Collapsed;
         OtherAppPanel.Visibility = otherMode ? Visibility.Visible : Visibility.Collapsed;
@@ -383,7 +383,7 @@ public partial class SettingsWindow : Window
             ? "발표 모니터에 PDF나 발표 화면을 띄우면 자동으로 잡아요"
             : "발표 모니터에서 맨 위에 있는 창에 PageDown·PageUp 키를 보내요";
         QuietSendMode.IsChecked = settings.OtherAppSendMethod == OtherAppSendMethod.Quiet;
-        SureSendMode.IsChecked = settings.OtherAppSendMethod == OtherAppSendMethod.Sure;
+        SureSendMode.IsChecked = settings.OtherAppKeyMethod == OtherAppSendMethod.Sure;
         MovePowerPointSwitch.IsChecked = settings.MovePowerPointShow;
         CloseWebButton.IsEnabled = _coordinator?.IsWebWindowOpen == true;
         OpenWebButton.Content = CloseWebButton.IsEnabled ? "창에 적용" : "창 열기";
@@ -434,7 +434,6 @@ public partial class SettingsWindow : Window
     private void OnModeChanged(object sender, RoutedEventArgs e)
     {
         TargetMode mode = sender == PowerPointMode ? TargetMode.PowerPoint
-            : sender == WebMode ? TargetMode.WebSlide
             : TargetMode.OtherApp;
         if (Settings.TargetMode != mode)
             SaveChange(settings => settings.TargetMode = mode);
@@ -443,8 +442,8 @@ public partial class SettingsWindow : Window
     private void OnSendMethodChanged(object sender, RoutedEventArgs e)
     {
         OtherAppSendMethod method = sender == SureSendMode ? OtherAppSendMethod.Sure : OtherAppSendMethod.Quiet;
-        if (Settings.OtherAppSendMethod != method)
-            SaveChange(settings => settings.OtherAppSendMethod = method);
+        if (Settings.OtherAppKeyMethod != method)
+            SaveChange(settings => settings.OtherAppKeyMethod = method);
     }
 
     private void OnToggleSetting(object sender, RoutedEventArgs e)
@@ -459,6 +458,7 @@ public partial class SettingsWindow : Window
             else if (toggle == StartupSwitch) settings.StartWithWindows = enabled;
             else if (toggle == AutoUpdateSwitch) settings.AutoUpdate = enabled;
             else if (toggle == RelaySwitch) settings.RelayEnabled = enabled;
+            else if (toggle == OpenByAddressSwitch) settings.OpenOtherAppByAddress = enabled;
             else if (toggle == WebInteractionSwitch) settings.WebInteractionAllowed = enabled;
             else if (toggle == MovePowerPointSwitch) settings.MovePowerPointShow = enabled;
         });
@@ -546,9 +546,8 @@ public partial class SettingsWindow : Window
             }
             else if (box == WebUrlBox)
             {
-                string url = value.Contains("://", StringComparison.Ordinal) ? value : "https://" + value;
-                if (value.Length > 0 && !IsWebAddress(url))
-                    SetInputError(box, "웹 슬라이드 주소를 확인해 주세요.");
+                if (value.Length > 0 && !WebSlideWindow.IsUsableSlideUrl(value))
+                    SetInputError(box, "발표 주소를 확인해 주세요.");
                 else if (value != Settings.WebSlideUrl)
                     changes.Add(settings => settings.WebSlideUrl = value);
             }

@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
 using System.Windows;
@@ -63,7 +64,14 @@ public sealed class SlideCoordinator : IDisposable
         _inputService.IsActive = Settings.IsActive;
         _inputService.DebounceMs = Settings.DebounceMs;
         _inputService.KeyMappings = new Dictionary<int, SlideAction>(Settings.KeyMappings);
-        StartupService.SetEnabled(Settings.StartWithWindows);
+        try
+        {
+            StartupService.SetEnabled(Settings.StartWithWindows);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            AddLog("Windows 시작 시 실행", "시작 프로그램 설정을 적용하지 못했어요", false);
+        }
 
         _inputService.ActionTriggered += OnInputActionTriggered;
         _inputService.EmergencyTogglePressed += () => _dispatcher.InvokeAsync(ToggleActive);
@@ -165,36 +173,37 @@ public sealed class SlideCoordinator : IDisposable
             _showPlacedOn = null;
         }
 
-        if (previous.TargetMode != next.TargetMode && next.TargetMode != TargetMode.OtherApp)
+        if (previous.TargetMode != next.TargetMode || previous.UsesWebViewer != next.UsesWebViewer)
         {
-            // 다른 프로그램 모드를 떠나면 덮개를 걷고 대상 창도 잊어요.
             _otherAppCover?.Uncover();
             _otherAppTarget = null;
         }
-        else if (previous.TargetMode != next.TargetMode && IsWebWindowOpen)
+        else if (monitorChanged && _otherAppCover is { IsCovering: true } cover)
         {
-            // 웹 슬라이드 창은 맨 위에 떠서 발표 모니터의 다른 프로그램을 가려요. 다른 프로그램 모드로 바꾸면 닫아요.
-            _webSlideWindow?.Close();
-            AddLog("다른 프로그램", "웹 슬라이드 창을 닫았어요(발표 모니터의 창을 가리지 않게)", true);
-        }
-        else if (monitorChanged && _otherAppCover is { IsCovering: true } cover && CurrentMonitorTarget().Monitor is { } covered)
-        {
-            cover.Reposition(covered.Bounds);
+            var target = CurrentMonitorTarget();
+            if (!target.Missing && target.Monitor is { } covered)
+                cover.Reposition(covered.Bounds);
+            else
+                cover.Uncover();
         }
 
-        if (_webSlideWindow is { } viewer)
+        if (!next.UsesWebViewer)
+        {
+            _webSlideWindow?.Close();
+        }
+        else if (!previous.UsesWebViewer || previous.WebSlideUrl != next.WebSlideUrl)
+        {
+            if (WebSlideWindow.IsUsableSlideUrl(next.WebSlideUrl))
+                OpenOrUpdateWebSlideWindow();
+            else
+                _webSlideWindow?.Close();
+        }
+        else if (_webSlideWindow is { } viewer)
         {
             if (previous.WebInteractionAllowed != next.WebInteractionAllowed)
                 viewer.SetInteractionAllowed(next.WebInteractionAllowed);
             if (monitorChanged && CurrentMonitorTarget().Monitor is { } monitor)
                 viewer.PositionOnMonitor(monitor.Bounds);
-            if (previous.WebSlideUrl != next.WebSlideUrl)
-            {
-                if (WebSlideWindow.IsUsableSlideUrl(next.WebSlideUrl))
-                    _ = viewer.NavigateAsync(next.WebSlideUrl);
-                else
-                    viewer.Close();
-            }
         }
 
         RefreshTrayAndRelayStatus(publishRelay: true);
@@ -229,7 +238,7 @@ public sealed class SlideCoordinator : IDisposable
         if (Settings.TargetMode != mode)
             UpdateSettings(settings => settings.TargetMode = mode);
 
-        if (mode == TargetMode.WebSlide && !IsWebWindowOpen)
+        if (Settings.UsesWebViewer && !IsWebWindowOpen && WebSlideWindow.IsUsableSlideUrl(Settings.WebSlideUrl))
             OpenOrUpdateWebSlideWindow();
 
         if (Settings.ShowOsd)
@@ -237,7 +246,6 @@ public sealed class SlideCoordinator : IDisposable
             _osdWindow.ShowToast(mode switch
             {
                 TargetMode.PowerPoint => "PowerPoint로 제어해요",
-                TargetMode.WebSlide => "웹 슬라이드를 제어해요",
                 _ => "다른 프로그램을 제어해요"
             }, "●");
         }
@@ -266,7 +274,7 @@ public sealed class SlideCoordinator : IDisposable
     private bool RefreshOtherAppTarget(MonitorTarget monitors)
     {
         OtherAppWindow? found = null;
-        if (Settings.TargetMode == TargetMode.OtherApp && !monitors.Missing && monitors.Monitor is { } monitor)
+        if (Settings.TargetMode == TargetMode.OtherApp && !Settings.UsesWebViewer && !monitors.Missing && monitors.Monitor is { } monitor)
         {
             try
             {
@@ -299,6 +307,7 @@ public sealed class SlideCoordinator : IDisposable
 
     public void OpenOrUpdateWebSlideWindow()
     {
+        if (!Settings.UsesWebViewer) return;
         if (!WebSlideWindow.IsUsableSlideUrl(Settings.WebSlideUrl))
         {
             _webSlideWindow?.Close();
@@ -317,6 +326,8 @@ public sealed class SlideCoordinator : IDisposable
             _webSlideWindow.Closed += (_, _) =>
             {
                 _webSlideWindow = null;
+                if (_settingsWindow is not null)
+                    _settingsWindow.Topmost = false;
                 RefreshTrayAndRelayStatus(publishRelay: true);
                 StateUpdated?.Invoke();
                 _ = Updates.ContinueAsync();
@@ -330,6 +341,8 @@ public sealed class SlideCoordinator : IDisposable
             _webSlideWindow.Show();
 
         _ = _webSlideWindow.NavigateAsync(Settings.WebSlideUrl);
+        if (_settingsWindow is { IsActive: true } settingsWindow)
+            settingsWindow.Topmost = true;
         RefreshTrayAndRelayStatus(publishRelay: true);
         StateUpdated?.Invoke();
     }
@@ -435,13 +448,24 @@ public sealed class SlideCoordinator : IDisposable
     {
         if (_settingsWindow is null || !_settingsWindow.IsVisible)
         {
-            _settingsWindow = new SettingsWindow(this);
-            _settingsWindow.Closed += (_, _) => _settingsWindow = null;
-            _settingsWindow.Show();
+            var window = new SettingsWindow(this);
+            _settingsWindow = window;
+            // 같은 모니터에 웹 발표 창이 있을 때 활성 설정 창을 그 위에 보여 줘요.
+            window.Activated += (_, _) => window.Topmost = IsWebWindowOpen;
+            window.Deactivated += (_, _) => window.Topmost = false;
+            window.Closed += (_, _) => _settingsWindow = null;
+            window.Show();
         }
         if (showUpdates)
             _settingsWindow.ShowUpdates();
-        _settingsWindow.Activate();
+        if (_settingsWindow.WindowState == WindowState.Minimized)
+            _settingsWindow.WindowState = WindowState.Normal;
+        if (!_settingsWindow.Activate())
+        {
+            _settingsWindow.Topmost = true;
+            if (!IsWebWindowOpen)
+                _settingsWindow.Topmost = false;
+        }
     }
 
     public void ShowQrWindow()
@@ -521,7 +545,8 @@ public sealed class SlideCoordinator : IDisposable
         TargetMode mode = Settings.TargetMode;
         // 다른 프로그램 모드는 «조용히»면 포커스를 옮기지 않고, «확실하게»면 컨트롤러가 직접 되돌려요.
         // 여기서도 되돌리면 빠르게 두 번 누를 때 두 번째 호출이 대상 창을 «원래 창»으로 기억해 그쪽으로 돌아갈 수 있어요.
-        bool guardFocus = Settings.FocusGuard && mode != TargetMode.OtherApp;
+        bool useWebViewer = Settings.UsesWebViewer;
+        bool guardFocus = Settings.FocusGuard && (mode == TargetMode.PowerPoint || useWebViewer);
         IntPtr prevForeground = guardFocus ? NativeMethods.GetForegroundWindow() : IntPtr.Zero;
         (bool ok, string detail) result;
 
@@ -530,7 +555,7 @@ public sealed class SlideCoordinator : IDisposable
         {
             result = _pptController.Execute(action);
         }
-        else if (mode == TargetMode.OtherApp)
+        else if (!useWebViewer)
         {
             result = await ExecuteOtherAppActionAsync(action);
         }
@@ -538,7 +563,7 @@ public sealed class SlideCoordinator : IDisposable
         {
             if (_webSlideWindow is null || !_webSlideWindow.IsVisible)
             {
-                result = (false, "웹 슬라이드 창이 열려 있지 않음");
+                result = (false, "웹 발표 창을 열어 주세요");
             }
             else
             {
@@ -595,7 +620,7 @@ public sealed class SlideCoordinator : IDisposable
             SlideAction.LastSlide => "마지막",
             _ => SettingsWindow.FormatActionLabel(action)
         };
-        OtherAppSendMethod method = Settings.OtherAppSendMethod;
+        OtherAppSendMethod method = Settings.OtherAppKeyMethod;
         var (sent, error) = await _otherAppController.SendAsync(target, action, method);
         string how = method == OtherAppSendMethod.Sure ? "확실하게" : "조용히";
         return sent
@@ -624,7 +649,7 @@ public sealed class SlideCoordinator : IDisposable
         bool targetReady = mode switch
         {
             TargetMode.PowerPoint => ppt.HasSlideShow,
-            TargetMode.WebSlide => IsWebWindowOpen,
+            _ when Settings.UsesWebViewer => IsWebWindowOpen,
             _ => _otherAppTarget is not null
         };
 
@@ -633,33 +658,28 @@ public sealed class SlideCoordinator : IDisposable
             : targetReady ? TrayVisualState.Active : TrayVisualState.Warning;
 
         PlacePowerPointShow(ppt, monitors);
-        _trayService.UpdateState(visual, mode, monitors.Monitor?.Index ?? 0, IsWebWindowOpen, monitors.Missing);
+        _trayService.UpdateState(visual, mode, monitors.Monitor?.Index ?? 0, IsWebWindowOpen, Settings.UsesWebViewer, monitors.Missing);
 
         if (publishRelay && _relayService.State == RelayConnectionState.Connected)
         {
             string slideLabel = mode switch
             {
                 TargetMode.PowerPoint => ppt.HasSlideShow ? $"{ppt.CurrentSlide} / {ppt.TotalSlides}" : "대기 중",
-                TargetMode.WebSlide => IsWebWindowOpen ? "웹 슬라이드 실행 중" : "창 닫힘",
+                _ when Settings.UsesWebViewer => IsWebWindowOpen ? "웹 발표 창이 열려 있어요" : "웹 발표 창을 열어 주세요",
                 _ => _otherAppTarget?.Label ?? OtherAppMissingText
             };
 
             bool isBlack = mode switch
             {
                 TargetMode.PowerPoint => ppt.IsBlackScreen,
-                TargetMode.WebSlide => _webSlideWindow?.IsBlackScreen ?? false,
+                _ when Settings.UsesWebViewer => _webSlideWindow?.IsBlackScreen ?? false,
                 _ => _otherAppCover?.IsCovering ?? false
             };
 
             var status = new JsonObject
             {
                 ["active"] = Settings.IsActive,
-                ["mode"] = mode switch
-                {
-                    TargetMode.PowerPoint => "powerpoint",
-                    TargetMode.WebSlide => "webslide",
-                    _ => "other" // 맥 앱과 같은 값
-                },
+                ["mode"] = mode == TargetMode.PowerPoint ? "powerpoint" : "other",
                 ["targetReady"] = targetReady,
                 ["slide"] = slideLabel,
                 ["isBlack"] = isBlack

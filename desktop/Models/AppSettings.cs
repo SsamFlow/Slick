@@ -23,10 +23,13 @@ public sealed class AppSettings
     /// <summary>고른 모니터를 다시 찾는 정보. 이전 설정 파일에는 없으니 그때는 번호(TargetMonitorIndex)로 찾아요.</summary>
     public MonitorIdentity? TargetMonitor { get; set; }
     public bool MovePowerPointShow { get; set; } = true;
+    public bool OpenOtherAppByAddress { get; set; }
+    internal bool UsesWebViewer => TargetMode == TargetMode.OtherApp && OpenOtherAppByAddress;
     public string WebSlideUrl { get; set; } = "";
     public bool WebInteractionAllowed { get; set; } = false;
     /// <summary>다른 프로그램 모드에서 키를 보내는 방식. 예전 설정 파일에는 없어서 기본값(조용히)을 써요.</summary>
-    public OtherAppSendMethod OtherAppSendMethod { get; set; } = OtherAppSendMethod.Quiet;
+    // 1.2.0의 «조용히» 기본값은 브라우저에서 잘 안 먹어서, 이름을 바꿔 모두 «확실하게»로 다시 시작해요.
+    public OtherAppSendMethod OtherAppKeyMethod { get; set; } = OtherAppSendMethod.Sure;
     public string? BoundDeviceName { get; set; }
     public string? BoundDeviceLabel { get; set; }
     public bool InterceptAllDevicesWhenUnbound { get; set; } = true;

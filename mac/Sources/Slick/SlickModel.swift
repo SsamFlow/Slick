@@ -35,7 +35,7 @@ final class SlickModel: ObservableObject {
     private var automationError: String?
     /// 웹 슬라이드·다른 프로그램 명령은 순서대로 하나씩 처리해요(확실하게 보내기는 잠깐 기다려요).
     private var commandTask: Task<Void, Never>?
-    private var pendingCommands: [(action: SlideAction, source: String, target: Target)] = []
+    private var pendingCommands: [(action: SlideAction, source: String)] = []
     private var commandGeneration = 0
     private var updaterChange: AnyCancellable?
 
@@ -44,11 +44,12 @@ final class SlickModel: ObservableObject {
     var onShowPermissions: () -> Void = {}
     var onStatusChange: () -> Void = {}
 
-    init(sample: Bool = false) {
+    init(sample: Bool = false, sampleTarget: Target = .powerpoint) {
         self.sample = sample
         updater = Updater(sample: sample)
         if sample {
             var example = Settings()
+            example.target = sampleTarget
             example.room = "SlickDemo2026abc"
             // 예시 모니터 3대: 가운데 주 모니터, 왼쪽 프로젝터(발표), 오른쪽 세로형. NSScreen처럼 y가 위로 커져요.
             example.monitorID = 2
@@ -61,11 +62,13 @@ final class SlickModel: ObservableObject {
                 .init(id: 2, index: 2, name: "EPSON PJ", primary: false, frame: CGRect(x: -1920, y: 120, width: 1920, height: 1080)),
                 .init(id: 3, index: 3, name: "BenQ GW2480", primary: false, frame: CGRect(x: 2560, y: -240, width: 1080, height: 1920))
             ]
-            slide = SlideStatus(ready: true, current: 12, total: 30)
+            slide = sampleTarget == .other
+                ? SlideStatus(ready: true, name: "Chrome · 수업 자료.pdf", detail: "발표 모니터에서 맨 앞에 있는 창을 넘겨요")
+                : SlideStatus(ready: true, current: 12, total: 30)
             relayState = .connected
             remoteCount = 1
             inputReady = true
-            saveNote = "자동 저장됨"
+            if sampleTarget != .other { saveNote = "자동 저장됨" }
         } else {
             monitors = Monitor.connected()
             do {
@@ -155,7 +158,7 @@ final class SlickModel: ObservableObject {
         return remoteCount == 0 ? "휴대폰 연결을 기다려요" : "휴대폰 \(remoteCount)대 연결됨"
     }
 
-    func start() {
+    func start(quietLaunch: Bool) {
         guard !sample else { return }
         input.onToggle = { [weak self] in self?.toggle() }
         input.onAction = { [weak self] action, key in
@@ -179,9 +182,8 @@ final class SlickModel: ObservableObject {
         relay.configure(settings)
         applyInput()
         syncLoginStatus()
-        if settings.target == .webslide { showWeb() }
+        if !quietLaunch, settings.usesWebViewer { showWeb() }
         refresh()
-        if !inputReady { onShowPermissions() }
         updater.isPresenting = { [weak self] in self?.isPresenting ?? false }
         updater.autoUpdate = { [weak self] in self?.settings.autoUpdate ?? false }
         updater.onLog = { [weak self] detail, success in self?.log("업데이트", detail, success) }
@@ -216,26 +218,35 @@ final class SlickModel: ObservableObject {
     var isPresenting: Bool {
         if webOpen { return true }
         if settings.target == .other, otherWindow != nil { return true }
-        if settings.target != .webslide, slide.ready { return true }
+        if !settings.usesWebViewer, slide.ready { return true }
         return [Target.powerpoint, .keynote].contains { target in
             (try? office.status(for: target).ready) == true
         }
     }
-    func select(_ target: Target) { set(\.target, target) }
+    func select(_ target: Target) {
+        if settings.target != target {
+            set(\.target, target)
+        } else if settings.usesWebViewer, !webOpen {
+            showWeb()
+        }
+    }
 
     private func apply(_ updated: Settings) {
         guard !sample else { return }
         let previous = settings
         settings = updated
-        if previous.target != updated.target {
+        if previous.target != updated.target || previous.usesWebViewer != updated.usesWebViewer {
             automationError = nil
             blackPanel.orderOut(nil)
             commandTask?.cancel()
             commandTask = nil
             commandGeneration += 1
             pendingCommands.removeAll()
-            if updated.target == .webslide { showWeb() } else { hideWeb() }
-        } else if webOpen && (previous.monitorID != updated.monitorID || previous.webURL != updated.webURL) {
+        }
+        if !updated.usesWebViewer {
+            hideWeb()
+        } else if !previous.usesWebViewer || previous.webURL != updated.webURL ||
+                    (webOpen && previous.monitorID != updated.monitorID) {
             showWeb()
         } else if webOpen && previous.webInteraction != updated.webInteraction {
             web.setInteraction(updated.webInteraction)
@@ -313,6 +324,7 @@ final class SlickModel: ObservableObject {
     func remove(_ key: UInt16) { set(\.keys, settings.keys.filter { $0.code != key }) }
 
     func showWeb() {
+        guard settings.usesWebViewer else { return }
         web.onChange = { [weak self] in
             guard let self else { return }
             self.webOpen = self.web.isOpen
@@ -349,8 +361,7 @@ final class SlickModel: ObservableObject {
     /// «다른 프로그램» 모드에서 넘길 창. 저장한 발표 모니터가 빠져 있으면 대신 쓰는 모니터의 작업 창에
     /// 키를 보내지 않도록 찾지 않아요.
     var otherWindow: OtherWindow? {
-        guard !sample else { return nil }
-        guard !monitorMissing, let id = monitor?.id else { return nil }
+        guard !sample, !settings.usesWebViewer, !monitorMissing, let id = monitor?.id else { return nil }
         return OtherProgram.find(on: id)
     }
 
@@ -381,10 +392,8 @@ final class SlickModel: ObservableObject {
         if permission != inputReady { inputReady = permission }
         if !permission { cancelListening() }
         switch settings.target {
-        case .webslide:
-            slide = webOpen ? web.status : SlideStatus(detail: "웹 발표 창을 열어 주세요")
         case .other:
-            slide = otherStatus(otherWindow)
+            slide = settings.usesWebViewer ? web.status : otherStatus(otherWindow)
         case .powerpoint, .keynote:
             do {
                 slide = try office.status(for: settings.target)
@@ -429,7 +438,7 @@ final class SlickModel: ObservableObject {
             log(source, "일시정지 상태예요", false)
             return
         }
-        if settings.target == .webslide || settings.target == .other {
+        if settings.target == .other {
             queueCommand(action, source: source)
             return
         }
@@ -451,7 +460,7 @@ final class SlickModel: ObservableObject {
     }
 
     private func queueCommand(_ action: SlideAction, source: String) {
-        pendingCommands.append((action, source, settings.target))
+        pendingCommands.append((action, source))
         guard commandTask == nil else { return }
         let generation = commandGeneration
         commandTask = Task { [weak self] in
@@ -462,16 +471,12 @@ final class SlickModel: ObservableObject {
                     if self.commandGeneration == generation { self.pendingCommands.removeAll() }
                     return
                 }
-                let (action, source, target) = self.pendingCommands.removeFirst()
-                guard target == self.settings.target else { continue }
+                let (action, source) = self.pendingCommands.removeFirst()
                 do {
-                    let result: SlideStatus
-                    switch target {
-                    case .webslide: result = try await self.web.execute(action)
-                    case .other: result = try await self.executeOther(action)
-                    case .powerpoint, .keynote: continue
-                    }
-                    guard !Task.isCancelled, self.settings.target == target else { return }
+                    let result = self.settings.usesWebViewer
+                        ? try await self.web.execute(action)
+                        : try await self.executeOther(action)
+                    guard !Task.isCancelled, self.commandGeneration == generation else { return }
                     self.slide = result
                     self.didExecute(action, source: source)
                 } catch {
@@ -497,7 +502,7 @@ final class SlickModel: ObservableObject {
             onShowPermissions()
             throw PresentationError(message: "손쉬운 사용 권한이 있어야 다른 프로그램에 키를 보낼 수 있어요")
         }
-        switch settings.otherSendMode {
+        switch settings.otherKeyMethod {
         case .quiet: try OtherProgram.sendQuietly(key, to: window)
         case .reliable: try await OtherProgram.sendReliably(key, to: window)
         }
@@ -540,11 +545,11 @@ final class SlickModel: ObservableObject {
         let service = SMAppService.mainApp
         if service.status == .requiresApproval { loginNote = "시스템 설정의 로그인 항목에서 Slick을 허용해 주세요" }
         if (service.status == .enabled || service.status == .requiresApproval) != settings.startAtLogin {
-            updateLogin()
+            updateLogin(silently: true)
         }
     }
 
-    private func updateLogin() {
+    private func updateLogin(silently: Bool = false) {
         let service = SMAppService.mainApp
         do {
             if settings.startAtLogin {
@@ -554,6 +559,7 @@ final class SlickModel: ObservableObject {
             }
             loginNote = service.status == .requiresApproval ? "시스템 설정의 로그인 항목에서 Slick을 허용해 주세요" : nil
         } catch {
+            guard !silently else { return }
             let status = service.status
             settings.startAtLogin = status == .enabled || status == .requiresApproval
             loginNote = "로그인 항목을 변경하지 못했어요"

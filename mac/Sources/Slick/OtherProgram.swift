@@ -25,7 +25,7 @@ enum SlickEventMark {
 }
 
 enum OtherSendMode: String, CaseIterable, Identifiable, Codable {
-    case quiet, reliable
+    case reliable, quiet
 
     var id: Self { self }
     var title: String {

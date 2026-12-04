@@ -17,6 +17,9 @@ internal static class InstallService
     public static bool HasArgument(IEnumerable<string> args, string name) =>
         args.Any(a => a.Equals(name, StringComparison.OrdinalIgnoreCase));
 
+    public static bool IsQuietLaunch(IEnumerable<string> args) =>
+        HasArgument(args, MinimizedArgument) || HasArgument(args, StartupService.AutostartArgument);
+
     public static string? ArgumentValue(IReadOnlyList<string> args, string name)
     {
         for (int i = 0; i < args.Count - 1; i++)
@@ -59,7 +62,7 @@ internal static class InstallService
 
         try
         {
-            bool minimized = HasArgument(args, MinimizedArgument);
+            bool quiet = IsQuietLaunch(args);
             Version current = UpdateService.CurrentVersion;
             Version? installed = File.Exists(target) ? InstallPaths.ReadFileVersion(target) : null;
             bool copy = installed is null || current > installed ||
@@ -68,7 +71,7 @@ internal static class InstallService
             if (!copy && SingleInstance.IsRunning())
             {
                 // 같은 버전(또는 더 새 버전)이 이미 실행 중이면 그 Slick의 설정 창을 열어요.
-                if (!SingleInstance.Signal(SingleInstance.ShowEventName))
+                if (!quiet && !SingleInstance.Signal(SingleInstance.ShowEventName))
                     return false; // 신호를 못 받는 예전 버전: 지금처럼 «이미 실행 중» 안내로 가요.
                 return true;
             }
@@ -84,7 +87,8 @@ internal static class InstallService
             var info = new ProcessStartInfo(target) { UseShellExecute = false, WorkingDirectory = directory };
             info.ArgumentList.Add(InstalledFromArgument);
             info.ArgumentList.Add(exe);
-            if (minimized) info.ArgumentList.Add(MinimizedArgument);
+            if (HasArgument(args, MinimizedArgument)) info.ArgumentList.Add(MinimizedArgument);
+            if (HasArgument(args, StartupService.AutostartArgument)) info.ArgumentList.Add(StartupService.AutostartArgument);
             // 예전 업데이트 스크립트가 넘긴 값은 설치본에 물려주지 않아요.
             info.Environment.Remove("SLICK_UPDATE_PID");
             info.Environment.Remove("SLICK_UPDATE_EXE");

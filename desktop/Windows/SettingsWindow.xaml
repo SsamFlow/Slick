@@ -85,7 +85,7 @@
                         <Grid>
                             <StackPanel x:Name="DisplayPage">
                                 <TextBlock Text="무엇을 넘길까요?" Style="{StaticResource SectionLabel}" />
-                                <UniformGrid Columns="3" Margin="{StaticResource SectionGap}">
+                                <UniformGrid Columns="2" Margin="{StaticResource SectionGap}">
                                     <RadioButton x:Name="PowerPointMode" GroupName="Modes" Style="{StaticResource ChoiceCard}"
                                                  VerticalContentAlignment="Top"
                                                  Margin="{StaticResource GapRight}" AutomationProperties.Name="PowerPoint" Click="OnModeChanged">
@@ -110,31 +110,6 @@
                                             <TextBlock Text="슬라이드 쇼를 바로 넘겨요" Style="{StaticResource Hint}" FontWeight="Normal" />
                                         </StackPanel>
                                     </RadioButton>
-                                    <RadioButton x:Name="WebMode" GroupName="Modes" Style="{StaticResource ChoiceCard}"
-                                                 VerticalContentAlignment="Top" Margin="{StaticResource GapRight}"
-                                                 AutomationProperties.Name="웹 슬라이드" Click="OnModeChanged">
-                                        <StackPanel>
-                                            <Border Width="34" Height="34" CornerRadius="{StaticResource RadiusControl}"
-                                                    HorizontalAlignment="Left" Margin="{StaticResource GapBelow}">
-                                                <Border.Style>
-                                                    <Style TargetType="{x:Type Border}">
-                                                        <Setter Property="Background" Value="{DynamicResource Surface2}" />
-                                                        <Setter Property="TextElement.Foreground" Value="{DynamicResource Ink2}" />
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding IsChecked, ElementName=WebMode}" Value="True">
-                                                                <Setter Property="Background" Value="{DynamicResource BrandSoft}" />
-                                                                <Setter Property="TextElement.Foreground" Value="{DynamicResource Brand}" />
-                                                            </DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </Border.Style>
-                                                <TextBlock Text="&#xE774;" FontFamily="{StaticResource IconFont}" FontSize="18"
-                                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                            </Border>
-                                            <TextBlock Text="웹 슬라이드" />
-                                            <TextBlock Text="구글 슬라이드 · Canva를 Slick 창에 띄워요" Style="{StaticResource Hint}" FontWeight="Normal" />
-                                        </StackPanel>
-                                    </RadioButton>
                                     <RadioButton x:Name="OtherAppMode" GroupName="Modes" Style="{StaticResource ChoiceCard}"
                                                  VerticalContentAlignment="Top"
                                                  AutomationProperties.Name="다른 프로그램" Click="OnModeChanged">
@@ -157,7 +132,7 @@
                                                            HorizontalAlignment="Center" VerticalAlignment="Center" />
                                             </Border>
                                             <TextBlock Text="다른 프로그램" />
-                                            <TextBlock x:Name="OtherAppModeHint" Text="PDF·브라우저·Canva 발표 등 모니터 2에 띄운 창"
+                                            <TextBlock Text="PDF·브라우저·Canva 발표 등 발표 모니터에 띄운 창"
                                                        Style="{StaticResource Hint}" FontWeight="Normal" />
                                         </StackPanel>
                                     </RadioButton>
@@ -191,59 +166,65 @@
                                     </DockPanel>
                                 </Border>
 
-                                <Border x:Name="WebPanel" Style="{StaticResource Card}" Margin="{StaticResource SectionGap}">
-                                    <StackPanel>
-                                        <StackPanel Margin="{StaticResource RowPadding}">
-                                            <TextBlock Text="웹 슬라이드 주소" Style="{StaticResource SectionLabel}" />
-                                            <TextBox x:Name="WebUrlBox" AutomationProperties.Name="웹 슬라이드 주소"
-                                                     TextChanged="OnTextEdited" LostKeyboardFocus="OnTextCommitted" KeyDown="OnTextKeyDown" />
-                                            <WrapPanel Margin="{StaticResource GapAbove}">
-                                                <Button x:Name="OpenWebButton" Content="창 열기" Style="{StaticResource PrimaryButton}" Margin="{StaticResource GapRight}" Click="OnOpenWeb" />
-                                                <Button x:Name="CloseWebButton" Content="창 닫기" Click="OnCloseWeb" />
-                                            </WrapPanel>
-                                        </StackPanel>
-                                        <Border BorderBrush="{DynamicResource Line}" BorderThickness="{StaticResource DividerTop}" Padding="{StaticResource RowPadding}">
-                                            <DockPanel>
-                                                <CheckBox x:Name="WebInteractionSwitch" DockPanel.Dock="Right" Style="{StaticResource Switch}"
-                                                          AutomationProperties.Name="로그인용 직접 클릭 허용" Click="OnToggleSetting" />
-                                                <TextBlock VerticalAlignment="Center" Text="로그인용 직접 클릭 허용" />
-                                            </DockPanel>
-                                        </Border>
-                                    </StackPanel>
-                                </Border>
-
                                 <Border x:Name="OtherAppPanel" Style="{StaticResource Card}" Margin="{StaticResource SectionGap}"
                                         Visibility="Collapsed">
                                     <StackPanel>
-                                        <StackPanel Margin="{StaticResource RowPadding}">
-                                            <TextBlock Text="지금 잡힌 창" Style="{StaticResource SectionLabel}" />
-                                            <TextBlock x:Name="OtherAppTargetText" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
-                                                       AutomationProperties.LiveSetting="Polite" />
-                                            <TextBlock x:Name="OtherAppTargetHint" Style="{StaticResource Hint}" />
-                                        </StackPanel>
-                                        <Border BorderBrush="{DynamicResource Line}" BorderThickness="{StaticResource DividerTop}" Padding="{StaticResource RowPadding}">
-                                            <StackPanel>
-                                                <TextBlock Text="넘기는 방식" Style="{StaticResource SectionLabel}" />
-                                                <UniformGrid Columns="2">
-                                                    <RadioButton x:Name="QuietSendMode" GroupName="SendMethods" Style="{StaticResource SelectedChoice}"
-                                                                 VerticalContentAlignment="Top" Margin="{StaticResource GapRight}"
-                                                                 AutomationProperties.Name="조용히" Click="OnSendMethodChanged">
-                                                        <StackPanel>
-                                                            <TextBlock Text="조용히" />
-                                                            <TextBlock Text="포커스를 옮기지 않아요" Style="{StaticResource Hint}" FontWeight="Normal" />
-                                                        </StackPanel>
-                                                    </RadioButton>
-                                                    <RadioButton x:Name="SureSendMode" GroupName="SendMethods" Style="{StaticResource SelectedChoice}"
-                                                                 VerticalContentAlignment="Top"
-                                                                 AutomationProperties.Name="확실하게" Click="OnSendMethodChanged">
-                                                        <StackPanel>
-                                                            <TextBlock Text="확실하게" />
-                                                            <TextBlock Text="잠깐 포커스가 옮겨졌다 돌아와요" Style="{StaticResource Hint}" FontWeight="Normal" />
-                                                        </StackPanel>
-                                                    </RadioButton>
-                                                </UniformGrid>
-                                            </StackPanel>
+                                        <Border BorderBrush="{DynamicResource Line}" BorderThickness="{StaticResource DividerBottom}" Padding="{StaticResource RowPadding}">
+                                            <DockPanel>
+                                                <CheckBox x:Name="OpenByAddressSwitch" DockPanel.Dock="Right" Style="{StaticResource Switch}"
+                                                          AutomationProperties.Name="주소로 직접 띄우기" Click="OnToggleSetting" />
+                                                <TextBlock VerticalAlignment="Center" Text="주소로 직접 띄우기" />
+                                            </DockPanel>
                                         </Border>
+                                        <StackPanel x:Name="WebPanel">
+                                            <StackPanel Margin="{StaticResource RowPadding}">
+                                                <TextBlock Text="발표 주소" Style="{StaticResource SectionLabel}" />
+                                                <TextBox x:Name="WebUrlBox" AutomationProperties.Name="발표 주소"
+                                                         TextChanged="OnTextEdited" LostKeyboardFocus="OnTextCommitted" KeyDown="OnTextKeyDown" />
+                                                <WrapPanel Margin="{StaticResource GapAbove}">
+                                                    <Button x:Name="OpenWebButton" Content="창 열기" Style="{StaticResource PrimaryButton}" Margin="{StaticResource GapRight}" Click="OnOpenWeb" />
+                                                    <Button x:Name="CloseWebButton" Content="창 닫기" Click="OnCloseWeb" />
+                                                </WrapPanel>
+                                            </StackPanel>
+                                            <Border BorderBrush="{DynamicResource Line}" BorderThickness="{StaticResource DividerTop}" Padding="{StaticResource RowPadding}">
+                                                <DockPanel>
+                                                    <CheckBox x:Name="WebInteractionSwitch" DockPanel.Dock="Right" Style="{StaticResource Switch}"
+                                                              AutomationProperties.Name="로그인용 직접 클릭 허용" Click="OnToggleSetting" />
+                                                    <TextBlock VerticalAlignment="Center" Text="로그인용 직접 클릭 허용" />
+                                                </DockPanel>
+                                            </Border>
+                                        </StackPanel>
+                                        <StackPanel x:Name="ExternalAppOptions">
+                                            <StackPanel Margin="{StaticResource RowPadding}">
+                                                <TextBlock Text="지금 잡힌 창" Style="{StaticResource SectionLabel}" />
+                                                <TextBlock x:Name="OtherAppTargetText" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                                           AutomationProperties.LiveSetting="Polite" />
+                                                <TextBlock x:Name="OtherAppTargetHint" Style="{StaticResource Hint}" />
+                                            </StackPanel>
+                                            <Border BorderBrush="{DynamicResource Line}" BorderThickness="{StaticResource DividerTop}" Padding="{StaticResource RowPadding}">
+                                                <StackPanel>
+                                                    <TextBlock Text="넘기는 방식" Style="{StaticResource SectionLabel}" />
+                                                    <UniformGrid Columns="2">
+                                                        <RadioButton x:Name="SureSendMode" GroupName="SendMethods" Style="{StaticResource SelectedChoice}"
+                                                                     VerticalContentAlignment="Top" Margin="{StaticResource GapRight}"
+                                                                     AutomationProperties.Name="확실하게" Click="OnSendMethodChanged">
+                                                            <StackPanel>
+                                                                <TextBlock Text="확실하게" />
+                                                                <TextBlock Text="대부분 프로그램에서 돼요" Style="{StaticResource Hint}" FontWeight="Normal" />
+                                                            </StackPanel>
+                                                        </RadioButton>
+                                                        <RadioButton x:Name="QuietSendMode" GroupName="SendMethods" Style="{StaticResource SelectedChoice}"
+                                                                     VerticalContentAlignment="Top"
+                                                                     AutomationProperties.Name="조용히" Click="OnSendMethodChanged">
+                                                            <StackPanel>
+                                                                <TextBlock Text="조용히" />
+                                                                <TextBlock Text="포커스 그대로 · 브라우저는 안 될 수 있어요" Style="{StaticResource Hint}" FontWeight="Normal" />
+                                                            </StackPanel>
+                                                        </RadioButton>
+                                                    </UniformGrid>
+                                                </StackPanel>
+                                            </Border>
+                                        </StackPanel>
                                     </StackPanel>
                                 </Border>
 
@@ -367,6 +348,13 @@
                                 <TextBlock x:Name="PortableText" Style="{StaticResource Hint}" TextWrapping="Wrap"
                                            Margin="{StaticResource SectionGap}" Visibility="Collapsed"
                                            Text="포터블로 실행 중 · 설정은 이 폴더의 Slick-data에 저장돼요" />
+                                <Border x:Name="StartupCard" Style="{StaticResource Card}" Padding="{StaticResource RowPadding}" Margin="{StaticResource SectionGap}">
+                                    <DockPanel>
+                                        <CheckBox x:Name="StartupSwitch" DockPanel.Dock="Right" Style="{StaticResource Switch}"
+                                                  AutomationProperties.Name="Windows 시작 시 실행" Click="OnToggleSetting" />
+                                        <TextBlock Text="Windows 시작 시 실행" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                </Border>
                                 <Border Style="{StaticResource Card}" Padding="{StaticResource HeroPadding}" Margin="{StaticResource SectionGap}">
                                     <StackPanel>
                                         <TextBlock Text="업데이트" Style="{StaticResource SectionLabel}" />
@@ -392,13 +380,6 @@
                                             <TextBlock Text="자동으로 업데이트" VerticalAlignment="Center" />
                                         </DockPanel>
                                     </StackPanel>
-                                </Border>
-                                <Border x:Name="StartupCard" Style="{StaticResource Card}" Padding="{StaticResource RowPadding}" Margin="{StaticResource SectionGap}">
-                                    <DockPanel>
-                                        <CheckBox x:Name="StartupSwitch" DockPanel.Dock="Right" Style="{StaticResource Switch}"
-                                                  AutomationProperties.Name="Windows 시작 시 실행" Click="OnToggleSetting" />
-                                        <TextBlock Text="Windows 시작 시 실행" VerticalAlignment="Center" />
-                                    </DockPanel>
                                 </Border>
                                 <Border Style="{StaticResource Card}">
                                     <Expander Header="고급">

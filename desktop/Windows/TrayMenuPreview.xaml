@@ -39,15 +39,15 @@
             <Border Style="{StaticResource MenuDivider}" />
             <Border Style="{StaticResource MenuRow}">
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBlock Text="✓" Width="18" Foreground="{DynamicResource Brand}" />
+                    <TextBlock x:Name="PowerPointCheck" Text="✓" Width="18" Foreground="{DynamicResource Brand}" />
                     <TextBlock x:Name="PowerPointText" />
                 </StackPanel>
             </Border>
             <Border Style="{StaticResource MenuRow}">
-                <TextBlock x:Name="WebText" Margin="{StaticResource MenuCheckInset}" VerticalAlignment="Center" />
-            </Border>
-            <Border Style="{StaticResource MenuRow}">
-                <TextBlock x:Name="OtherAppText" Margin="{StaticResource MenuCheckInset}" VerticalAlignment="Center" />
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock x:Name="OtherAppCheck" Text="✓" Width="18" Foreground="{DynamicResource Brand}" />
+                    <TextBlock x:Name="OtherAppText" />
+                </StackPanel>
             </Border>
             <Border Style="{StaticResource MenuRow}">
                 <DockPanel>

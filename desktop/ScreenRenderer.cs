@@ -21,6 +21,7 @@ internal static class ScreenRenderer
         var preview = new AppSettings
         {
             IsActive = true,
+            StartWithWindows = true,
             TargetMode = TargetMode.PowerPoint,
             // 예시 모니터 3대(가운데 주 모니터, 왼쪽 프로젝터, 오른쪽 세로형) 중 왼쪽 프로젝터를 골라요.
             TargetMonitorIndex = MonitorService.Sample[1].Index,
@@ -49,6 +50,11 @@ internal static class ScreenRenderer
                 Save(window.DetachContent(), Path.Combine(directory, "settings-" + page + suffix));
             }
 
+            var other = preview.Copy();
+            other.TargetMode = TargetMode.OtherApp;
+            using (var window = new UnshownWindow(new SettingsWindow(other)))
+                Save(window.DetachContent(), Path.Combine(directory, "settings-display-other" + suffix));
+
             string remoteUrl = $"{preview.RemoteWebBaseUrl}/remote?r={Uri.EscapeDataString(preview.RoomCode)}";
             using (var window = new UnshownWindow(new QrRemoteWindow(remoteUrl)))
                 Save(window.DetachContent(), Path.Combine(directory, "qr" + suffix));
@@ -59,7 +65,7 @@ internal static class ScreenRenderer
                 Save(OsdStage(window.DetachContent()), Path.Combine(directory, "osd" + suffix));
             }
 
-            Save(new TrayMenuPreview(), Path.Combine(directory, "tray-menu" + suffix));
+            Save(new TrayMenuPreview(TargetMode.OtherApp), Path.Combine(directory, "tray-menu" + suffix));
         }
     }
 

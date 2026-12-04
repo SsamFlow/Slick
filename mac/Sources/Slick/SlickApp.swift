@@ -1,4 +1,5 @@
 import AppKit
+import Carbon
 import SwiftUI
 
 @main
@@ -34,6 +35,7 @@ private enum ScreenRenderer {
     static func run(at output: URL) throws {
         try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
         let model = SlickModel(sample: true)
+        let other = SlickModel(sample: true, sampleTarget: .other)
         for scheme in [ColorScheme.light, .dark] {
             let suffix = scheme == .dark ? "-dark" : ""
             let tabs: [(SettingsTab, String)] = [
@@ -43,11 +45,13 @@ private enum ScreenRenderer {
                 try write(SettingsView(model: model, tab: tab, render: true),
                           name: "settings-" + name + suffix, scheme: scheme, output: output)
             }
+            try write(SettingsView(model: other, tab: .display, render: true),
+                      name: "settings-display-other" + suffix, scheme: scheme, output: output)
             try write(SettingsView(model: model, tab: .keys, render: true, renderListening: true),
                       name: "settings-keys-listening" + suffix, scheme: scheme, output: output)
             try write(QRView(model: model, render: true), name: "qr" + suffix, scheme: scheme, output: output)
             try write(OSDStage(), name: "osd" + suffix, scheme: scheme, output: output)
-            try write(TrayView(model: model, render: true), name: "tray-menu" + suffix, scheme: scheme, output: output)
+            try write(TrayView(model: other, render: true), name: "tray-menu" + suffix, scheme: scheme, output: output)
         }
     }
 
@@ -80,9 +84,21 @@ final class SlickDelegate: NSObject, NSApplicationDelegate {
     private var qrWindow: NSWindow?
     private var permissionWindow: NSWindow?
 
+    private var launchedAtLogin = false
+
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        launchedAtLogin = Self.isLoginLaunchEvent
+    }
+
+    private static var isLoginLaunchEvent: Bool {
+        let event = NSAppleEventManager.shared().currentAppleEvent
+        return event?.paramDescriptor(forKeyword: AEKeyword(keyAELaunchedAsLogInItem)) != nil
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
-        // 응용 프로그램 폴더 밖이면 옮길지 한 번 묻고, 옮겼으면 새 위치에서 다시 열어요.
-        if AppMover.offerIfNeeded() { return }
+        let quietLaunch = launchedAtLogin || Self.isLoginLaunchEvent || Updater.isRelaunch
+        // 직접 열었을 때만 응용 프로그램 폴더로 옮길지 물어요.
+        if !quietLaunch, AppMover.offerIfNeeded() { return }
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         self.item = item
         item.button?.target = self
@@ -108,7 +124,14 @@ final class SlickDelegate: NSObject, NSApplicationDelegate {
                                                name: NSApplication.didChangeScreenParametersNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(appearanceChanged),
                                                name: NSApplication.didBecomeActiveNotification, object: nil)
-        model.start()
+        model.start(quietLaunch: quietLaunch)
+        if !quietLaunch { openSettings() }
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        guard item != nil else { return false }
+        openSettings()
+        return false
     }
 
     @objc private func screensChanged() { model.displayChanged() }
@@ -155,6 +178,7 @@ final class SlickDelegate: NSObject, NSApplicationDelegate {
             settingsWindow = makeWindow("Slick", size: SettingsView.size, content: SettingsView(model: model))
             settingsWindow?.identifier = NSUserInterfaceItemIdentifier("slick-settings")
         }
+        popover.performClose(nil)
         show(settingsWindow)
     }
 
@@ -197,6 +221,7 @@ final class SlickDelegate: NSObject, NSApplicationDelegate {
 
     private func show(_ window: NSWindow?) {
         NSApp.activate(ignoringOtherApps: true)
+        if window?.isMiniaturized == true { window?.deminiaturize(nil) }
         window?.makeKeyAndOrderFront(nil)
     }
 }
