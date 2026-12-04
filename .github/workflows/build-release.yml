@@ -128,7 +128,7 @@ jobs:
           $folder = 'publish/portable/Slick'
           New-Item -ItemType Directory -Force -Path $folder | Out-Null
           Copy-Item -Path "$out/*" -Destination $folder -Recurse -Force
-          Get-ChildItem -Path $folder -Filter *.pdb -Recurse | Remove-Item -Force
+          Get-ChildItem -Path $folder -Include *.pdb, *.xml -Recurse | Remove-Item -Force
           $notice = '이 파일이 있으면 Slick이 설치 없이 이 폴더에서 실행돼요. 설정은 Slick-data 폴더에 저장돼요.'
           [IO.File]::WriteAllText((Join-Path $folder 'portable.txt'), $notice + "`r`n", [Text.UTF8Encoding]::new($true))
           Get-ChildItem $folder | Format-Table Name, Length

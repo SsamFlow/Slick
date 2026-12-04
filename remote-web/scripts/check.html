@@ -16,7 +16,16 @@ f.onload = () => setTimeout(() => {
   const tab = p.get('tab');
   if (tab) d.getElementById('tab-' + tab).click();
   const target = p.get('to');
-  if (target === 'help') { d.getElementById(p.get('btn')).click(); return; }
+  if (target === 'top') return; // ?to=top: 첫 화면(받기 단추·포터블 링크) 그대로
+  if (target === 'help' || target === 'dl') {
+    // ?to=dl&kind=windows|mac|portable: 받기 링크를 누른 것처럼 열어요(실제로 받지 않게 주소를 바꿔요).
+    const el = target === 'dl' ? d.querySelector(`a[data-install="${p.get('kind')}"]`) : d.getElementById(p.get('btn'));
+    if (target === 'dl') el.href = '#dl-test';
+    el.click();
+    // ?scroll=bottom: 안내 창 아래쪽 단계를 봐요.
+    if (p.get('scroll') === 'bottom') setTimeout(() => { const b = d.querySelector('.install-body'); b.scrollTop = b.scrollHeight; }, 300);
+    return;
+  }
   if (target === 'howto') { d.querySelector('.howto').scrollIntoView({ block: 'center' }); return; }
   d.getElementById('panels').scrollIntoView({ block: p.get('block') || 'center' });
   // ?step=n: 탭을 누른 뒤 n번째 단계(2초 간격)에서 «다른 탭으로 감»처럼 만들어 멈춰요. 찍는 시점과 상관없이 그 단계가 남아요.

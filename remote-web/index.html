@@ -46,17 +46,18 @@
           <img class="app-icon" src="/icon.webp" alt="Slick 앱 아이콘" width="88" height="88" />
           <h1 id="hero-title">Slick</h1>
           <p class="lead">모니터 1에서 일하면서<br />모니터 2 발표 슬라이드를 넘겨요</p>
+          <p class="support">PowerPoint · Keynote · PDF · 웹 발표</p>
           <div class="downloads" id="downloads">
-            <a class="dl" data-os="windows" href="https://github.com/SsamFlow/Slick/releases/latest/download/Slick.exe">
+            <a class="dl" data-os="windows" data-install="windows" href="https://github.com/SsamFlow/Slick/releases/latest/download/Slick.exe">
               <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5.5 10 4.5v7H3zM11 4.3 21 3v8.5H11zM3 12.5h7v7l-7-1zM11 12.5h10V21l-10-1.4z" fill="currentColor"/></svg>
               <span>Windows용 받기</span>
             </a>
-            <a class="dl" data-os="mac" href="https://github.com/SsamFlow/Slick/releases/latest/download/Slick-mac.dmg">
+            <a class="dl" data-os="mac" data-install="mac" href="https://github.com/SsamFlow/Slick/releases/latest/download/Slick-mac.dmg">
               <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M16.4 12.6c0-2.4 2-3.5 2-3.6-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.1-2.8.9-3.5.9s-1.9-.9-3.1-.8C6.8 7.3 5.3 8.2 4.5 9.6c-1.7 2.9-.4 7.2 1.2 9.6.8 1.2 1.8 2.5 3 2.4 1.2 0 1.7-.8 3.1-.8s1.9.8 3.1.8c1.3 0 2.1-1.2 2.9-2.4.9-1.3 1.3-2.6 1.3-2.7-.1 0-2.7-1-2.7-3.9zM14.1 5.5c.6-.8 1.1-1.9 1-3-.9 0-2.1.6-2.7 1.4-.6.7-1.1 1.8-1 2.9 1 .1 2.1-.5 2.7-1.3z" fill="currentColor"/></svg>
               <span>맥용 받기</span>
             </a>
           </div>
-          <p class="dl-note"><span id="dl-hint">Windows · macOS 13 이상 · 무료</span> · <a href="https://github.com/SsamFlow/Slick/releases">모든 버전 보기</a></p>
+          <p class="dl-note"><span id="dl-hint">Windows · macOS 13 이상 · 무료</span> · <a href="https://github.com/SsamFlow/Slick/releases">모든 버전 보기</a> <span class="nw"><span class="sep">· </span><a data-install="portable" href="https://github.com/SsamFlow/Slick/releases/latest/download/Slick-portable-win-x64.zip">설치 없이 쓰기(포터블)</a></span></p>
         </div>
 
         <div class="scene-wrap">
@@ -122,9 +123,10 @@
             <p>프리젠터 버튼이나 휴대폰 리모컨으로 모니터 2 슬라이드를 넘겨요.</p>
           </li>
         </ol>
-        <div class="help-btns">
-          <button type="button" class="ghost-btn" id="win-help-btn">Windows에서 처음 열 때</button>
-          <button type="button" class="ghost-btn" id="mac-help-btn">맥에서 처음 열 때</button>
+        <div class="help-btns" id="help-btns">
+          <button type="button" class="ghost-btn" id="install-win-btn" data-install="windows">Windows 설치 안내</button>
+          <button type="button" class="ghost-btn" id="install-mac-btn" data-install="mac">맥 설치 안내</button>
+          <button type="button" class="ghost-btn" id="install-portable-btn" data-install="portable">포터블 안내</button>
         </div>
       </section>
     </main>
@@ -137,45 +139,183 @@
       <img id="lightbox-img" alt="" />
     </dialog>
 
-    <dialog id="win-help" class="sheet" closedby="any" aria-labelledby="win-help-title">
+    <!-- 설치 안내: 받기 단추·포터블 링크·«설치 안내» 단추가 같은 창을 열어요. 그림(.mock)은 꾸밈이라 aria-hidden, 뜻은 글이 전해요. -->
+    <dialog id="install" class="sheet install" closedby="any" tabindex="-1" aria-labelledby="install-title">
       <div class="dialog-head">
-        <h2 id="win-help-title">Windows에서 처음 열 때</h2>
+        <h2 id="install-title">설치 안내</h2>
         <button type="button" class="close-btn" data-close aria-label="닫기">✕</button>
       </div>
-      <ol class="help-list">
-        <li>
-          <strong>«Windows의 PC 보호» 창이 뜨면</strong>
-          <p>서명하지 않은 무료 앱이라 처음 한 번 떠요. <b>추가 정보</b>를 누른 뒤 <b>실행</b>을 눌러요.</p>
-        </li>
-        <li>
-          <strong>트레이에서 켜기</strong>
-          <p>작업 표시줄 오른쪽 트레이의 Slick 아이콘을 눌러요. 안 보이면 <b>^</b>(숨겨진 아이콘)를 눌러요.</p>
-        </li>
-      </ol>
-      <button type="button" class="primary-btn" data-close>알겠어요</button>
-    </dialog>
+      <div class="install-body">
+        <p class="dl-started" id="dl-started" hidden>다운로드를 시작했어요. 받은 뒤 이렇게 열어요.</p>
+        <div class="guide-tabs" role="tablist" aria-label="설치 방법" id="guide-tabs">
+          <button type="button" role="tab" id="gt-windows" data-guide="windows" aria-controls="guide-windows">Windows</button>
+          <button type="button" role="tab" id="gt-portable" data-guide="portable" aria-controls="guide-portable">포터블</button>
+          <button type="button" role="tab" id="gt-mac" data-guide="mac" aria-controls="guide-mac">맥</button>
+        </div>
 
-    <dialog id="mac-help" class="sheet" closedby="any" aria-labelledby="mac-help-title">
-      <div class="dialog-head">
-        <h2 id="mac-help-title">맥에서 처음 열 때</h2>
-        <button type="button" class="close-btn" data-close aria-label="닫기">✕</button>
+        <ol class="guide" id="guide-windows" role="tabpanel" aria-labelledby="gt-windows">
+          <li>
+            <div class="g-text">
+              <strong>브라우저가 막으면 «유지»</strong>
+              <p>«일반적으로 다운로드되지 않는 파일»이라고 하면 <b>유지</b>를 눌러요. Edge는 <b>⋯</b> → <b>유지</b>예요.</p>
+            </div>
+            <div class="mock m-flyout" aria-hidden="true">
+              <div class="m-title">다운로드</div>
+              <div class="m-file">
+                <span class="m-exe"></span>
+                <span class="m-file-text"><b>Slick.exe</b><small>일반적으로 다운로드되지 않는 파일이에요</small></span>
+                <span class="m-more">⋯</span>
+              </div>
+              <div class="m-menu"><span>삭제</span><span class="hl right">유지</span><span>자세한 정보</span></div>
+            </div>
+          </li>
+          <li>
+            <div class="g-text">
+              <strong>«Windows의 PC 보호» → 추가 정보 → 실행</strong>
+              <p>Slick.exe를 열면 파란 창이 떠요. 서명하지 않은 무료 앱이라 처음 한 번만 떠요.</p>
+            </div>
+            <div class="mock-pair" aria-hidden="true">
+              <div class="mock m-smart">
+                <div class="m-smart-title">Windows의 PC 보호</div>
+                <p>Microsoft Defender SmartScreen에서 인식할 수 없는 앱의 시작을 막았어요.</p>
+                <span class="m-link hl right">추가 정보</span>
+                <div class="m-smart-btns"><span>실행 안 함</span></div>
+              </div>
+              <span class="m-then">→</span>
+              <div class="mock m-smart">
+                <div class="m-smart-title">Windows의 PC 보호</div>
+                <p>앱: Slick.exe<br />게시자: 알 수 없는 게시자</p>
+                <div class="m-smart-btns"><span class="hl">실행</span><span>실행 안 함</span></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div class="g-text">
+              <strong>알아서 설치돼요</strong>
+              <p>작업 표시줄 오른쪽 트레이에 Slick 아이콘이 생겨요. 안 보이면 <b>^</b>(숨겨진 아이콘) 안에 있어요. 받은 Slick.exe는 지워도 돼요.</p>
+            </div>
+            <div class="mock m-tray" aria-hidden="true">
+              <div class="m-tray-pop"><i></i><i></i><span class="hl"><img src="/icon.webp" alt="" width="22" height="22" /></span><i></i></div>
+              <div class="m-taskbar"><span class="m-chev hl quiet">^</span><span class="m-sys"><i></i><i></i></span><span class="m-clock">오후 2:30<br />2026-12-04</span></div>
+            </div>
+          </li>
+          <li>
+            <div class="g-text">
+              <strong>지울 때</strong>
+              <p><b>설정 → 앱 → 설치된 앱 → Slick ⋯ → 제거</b>, 또는 Slick 설정 → 일반 → <b>Slick 지우기</b>. 설정까지 모두 지워요.</p>
+            </div>
+            <div class="mock m-apps" aria-hidden="true">
+              <div class="m-crumb">앱 › 설치된 앱</div>
+              <div class="m-row"><img src="/icon.webp" alt="" width="20" height="20" /><span class="m-file-text"><b>Slick</b><small>SsamFlow</small></span><span class="m-more on">⋯</span></div>
+              <div class="m-menu m-menu-right"><span class="dim">수정</span><span class="hl right">제거</span></div>
+            </div>
+          </li>
+        </ol>
+
+        <ol class="guide" id="guide-portable" role="tabpanel" aria-labelledby="gt-portable" hidden>
+          <li>
+            <div class="g-text">
+              <strong>압축 풀기</strong>
+              <p>받은 zip을 오른쪽 클릭해 <b>모두 압축 풀기</b>를 눌러요. USB에 풀어도 돼요.</p>
+            </div>
+            <div class="mock m-explorer" aria-hidden="true">
+              <div class="m-row"><span class="m-zip"></span><span class="m-file-text"><b>Slick-portable-win-x64.zip</b></span></div>
+              <div class="m-menu m-menu-right"><span>열기</span><span class="hl right">모두 압축 풀기…</span><span>복사</span></div>
+            </div>
+          </li>
+          <li>
+            <div class="g-text">
+              <strong>Slick 폴더의 Slick.exe 실행</strong>
+              <p>설치하지 않고 그 자리에서 켜져요. «Windows의 PC 보호» 창이 뜨면 <b>추가 정보 → 실행</b>을 눌러요.</p>
+            </div>
+            <div class="mock m-explorer" aria-hidden="true">
+              <div class="m-crumb">Slick</div>
+              <div class="m-row"><span class="m-exe"></span><span class="m-file-text hl right"><b>Slick.exe</b></span></div>
+              <div class="m-row"><span class="m-txt"></span><span class="m-file-text">portable.txt</span></div>
+              <div class="m-row"><span class="m-dll"></span><span class="m-file-text">WebView2Loader.dll …</span></div>
+            </div>
+          </li>
+          <li>
+            <div class="g-text">
+              <strong>설정은 Slick-data 폴더에</strong>
+              <p>설정은 옆에 생기는 <b>Slick-data</b> 폴더에 저장돼요. 지울 때는 Slick을 끄고 폴더째 지우면 끝이에요.</p>
+            </div>
+            <div class="mock m-explorer" aria-hidden="true">
+              <div class="m-crumb">Slick</div>
+              <div class="m-row"><span class="m-folder"></span><span class="m-file-text hl right"><b>Slick-data</b></span></div>
+              <div class="m-row"><span class="m-exe"></span><span class="m-file-text">Slick.exe</span></div>
+            </div>
+          </li>
+        </ol>
+
+        <ol class="guide" id="guide-mac" role="tabpanel" aria-labelledby="gt-mac" hidden>
+          <li>
+            <div class="g-text">
+              <strong>응용 프로그램 폴더로 끌기</strong>
+              <p>Slick-mac.dmg를 열고 Slick을 <b>응용 프로그램</b> 폴더로 끌어 놓아요.</p>
+            </div>
+            <div class="mock m-dmg" aria-hidden="true">
+              <div class="m-mac-bar"><i></i><i></i><i></i><span>Slick</span></div>
+              <div class="m-dmg-body">
+                <span class="m-dmg-item"><img src="/icon.webp" alt="" width="44" height="44" /><small>Slick</small></span>
+                <span class="m-drag">→</span>
+                <span class="m-dmg-item"><span class="m-apps-folder hl"></span><small>Applications</small></span>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div class="g-text">
+              <strong>처음 열 때 막히면 «그래도 열기»</strong>
+              <p>Slick을 <b>Control-클릭 → 열기</b>를 눌러요. 안 되면 <b>시스템 설정 → 개인정보 보호 및 보안</b> 아래쪽에서 <b>그래도 열기</b>를 눌러요.</p>
+            </div>
+            <div class="mock m-pane" aria-hidden="true">
+              <div class="m-mac-bar"><i></i><i></i><i></i><span>개인정보 보호 및 보안</span></div>
+              <div class="m-pane-body">
+                <p class="m-label">보안</p>
+                <div class="m-card m-card-row"><span>“Slick”이(가) 확인된 개발자가 아니어서 차단했어요.</span><span class="m-btn hl left">그래도 열기</span></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div class="g-text">
+              <strong>«손쉬운 사용» 허용</strong>
+              <p>프리젠터 키를 받으려면 <b>시스템 설정 → 개인정보 보호 및 보안 → 손쉬운 사용</b>에서 Slick을 켜요.</p>
+            </div>
+            <div class="mock m-pane" aria-hidden="true">
+              <div class="m-mac-bar"><i></i><i></i><i></i><span>‹ 손쉬운 사용</span></div>
+              <div class="m-pane-body">
+                <div class="m-card">
+                  <div class="m-card-row"><img src="/icon.webp" alt="" width="20" height="20" /><span>Slick</span><span class="m-switch on hl left"></span></div>
+                  <div class="m-card-row"><span class="m-app-blank"></span><span>다른 앱</span><span class="m-switch"></span></div>
+                </div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div class="g-text">
+              <strong>«자동화» 허용</strong>
+              <p>PowerPoint·Keynote·다른 프로그램을 처음 넘길 때 묻는 창에서 <b>허용</b>을 눌러요.</p>
+            </div>
+            <div class="mock m-alert" aria-hidden="true">
+              <img src="/icon.webp" alt="" width="36" height="36" />
+              <b>“Slick”이(가) “Keynote”을(를) 제어하려고 해요.</b>
+              <div class="m-alert-btns"><span>허용 안 함</span><span class="hl">허용</span></div>
+            </div>
+          </li>
+          <li>
+            <div class="g-text">
+              <strong>지울 때</strong>
+              <p>Slick 설정 → 일반 → <b>Slick 지우기</b>. 앱과 설정·권한 기록까지 지워요.</p>
+            </div>
+            <div class="mock m-pane" aria-hidden="true">
+              <div class="m-pane-body">
+                <div class="m-card m-card-row"><span class="m-file-text"><b>Slick 지우기</b><small>설정까지 모두 지워요</small></span><span class="m-btn m-danger hl left">지우기</span></div>
+              </div>
+            </div>
+          </li>
+        </ol>
       </div>
-      <ol class="help-list">
-        <li>
-          <strong>«확인되지 않은 개발자» 경고가 뜨면</strong>
-          <p>응용 프로그램 폴더에서 Slick을 Control-클릭하고 <b>열기</b>를 눌러요.</p>
-          <p>열기 메뉴가 없으면 한 번 열어 본 뒤 <b>시스템 설정 → 개인정보 보호 및 보안</b>에서 <b>그래도 열기</b>를 눌러요.</p>
-        </li>
-        <li>
-          <strong>손쉬운 사용 허용</strong>
-          <p>프리젠터 키를 쓰려면 <b>시스템 설정 → 개인정보 보호 및 보안 → 손쉬운 사용</b>에서 Slick을 켜요.</p>
-        </li>
-        <li>
-          <strong>자동화 허용</strong>
-          <p>PowerPoint나 Keynote를 처음 넘길 때 묻는 창에서 <b>허용</b>을 눌러요.</p>
-        </li>
-      </ol>
-      <button type="button" class="primary-btn" data-close>알겠어요</button>
+      <div class="install-foot"><button type="button" class="primary-btn" data-close>알겠어요</button></div>
     </dialog>
 
     <footer>Copyright &copy; 2026<span id="current-year"></span> SsamFlow. All rights reserved.</footer>

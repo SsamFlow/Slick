@@ -2,9 +2,10 @@
 # 랜딩 확인 스크린샷과 og.png를 헤드리스 크롬으로 찍어요.
 # 사용: cd remote-web && sh scripts/capture.sh            → 페이지 전체 + og.png
 #       cd remote-web && sh scripts/capture.sh og         → public/og.png 만
-#       cd remote-web && sh scripts/capture.sh features [os-탭] [debug]  → 기능 탭 단계별 강조 위치(맥·Windows, 1440·390)와 안내 모달
+#       cd remote-web && sh scripts/capture.sh features [os-탭] [debug]  → 기능 탭 단계별 강조 위치(맥·Windows, 1440·390)와 설치 안내 창
+#       cd remote-web && sh scripts/capture.sh install    → 설치 안내 창만
 # 결과: .shots/landing-1440.png, -768.png, -390.png, -1440-dark.png, remote-390.png, public/og.png
-#       features: .shots/feat-<폭>-<os>-<탭>-<단계>.png, .shots/help-<폭>-<win|mac>.png
+#       features: .shots/feat-<폭>-<os>-<탭>-<단계>.png, .shots/install-<폭>-<windows|portable|mac>[-bottom|-btn].png
 set -eu
 cd "$(dirname "$0")/.."
 CHROME="${CHROME:-/Applications/Google Chrome.app/Contents/MacOS/Google Chrome}"
@@ -29,13 +30,31 @@ shot() { # 폭 높이 주소 파일 [가상 시간(ms)] [추가 옵션]
   echo "$4"
 }
 
+install_shots() {
+  # 설치 안내 창: 받기 링크로 연 것(다운로드 문구 포함)·아래쪽 단계, «설치 안내» 단추로 연 것
+  for W in 1440 390; do
+    [ "$W" = 1440 ] && H=900 || H=844
+    shot "$W" "$H" "$BASE/scripts/check.html?w=$W&to=top" ".shots/top-$W.png" 3000
+    for K in windows portable mac; do
+      shot "$W" "$H" "$BASE/scripts/check.html?w=$W&to=dl&kind=$K" ".shots/install-$W-$K.png" 3500
+      shot "$W" "$H" "$BASE/scripts/check.html?w=$W&to=dl&kind=$K&scroll=bottom" ".shots/install-$W-$K-bottom.png" 3500
+    done
+    shot "$W" "$H" "$BASE/scripts/check.html?w=$W&to=help&btn=install-mac-btn" ".shots/install-$W-mac-btn.png" 3500
+  done
+}
+
+if [ "${1:-}" = "install" ]; then
+  install_shots
+  exit 0
+fi
+
 if [ "${1:-}" = "features" ]; then
   # 둘째 인자 windows-focus 처럼 주면 그 탭만, 셋째 인자 debug 면 테두리·그림 크기를 화면에 적어요.
   ONLY="${2:-}"
   Q=""; [ "${3:-}" = debug ] && Q="&debug"
   # 단계 수는 features.js 에서 그 OS의 mark가 있는 단계 수와 같아야 해요.
-  MAC="focus:2 apps:3 keys:2 phone:2 monitor:2 update:2"
-  WIN="focus:1 apps:2 keys:2 phone:2 monitor:3 update:2"
+  MAC="focus:2 apps:3 other:1 keys:2 phone:2 monitor:2 update:2"
+  WIN="focus:1 apps:2 other:1 keys:2 phone:2 monitor:2 update:2"
   for W in 1440 390; do
     [ "$W" = 1440 ] && H=900 || H=844
     for OS in mac windows; do
@@ -54,9 +73,8 @@ if [ "${1:-}" = "features" ]; then
     done
     [ -n "$ONLY" ] && continue
     shot "$W" "$H" "$BASE/scripts/check.html?w=$W&to=howto" ".shots/howto-$W.png" 3500
-    shot "$W" "$H" "$BASE/scripts/check.html?w=$W&to=help&btn=win-help-btn" ".shots/help-$W-win.png" 3500
-    shot "$W" "$H" "$BASE/scripts/check.html?w=$W&to=help&btn=mac-help-btn" ".shots/help-$W-mac.png" 3500
   done
+  [ -z "$ONLY" ] && install_shots
   exit 0
 fi
 

@@ -236,9 +236,27 @@ if (shotOs !== 'mac') renderShots();
 else syncSteps();
 
 /* ---------- 모달 ---------- */
+const FOCUSABLE = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
 function setupDialog(dialog) {
   let opener = null;
   dialog.addEventListener('close', () => opener?.focus());
+  // 포커스 가두기: Tab이 창 밖(브라우저 주소창 포함)으로 나가지 않고 창 안에서 돌아요.
+  dialog.addEventListener('keydown', (e) => {
+    if (e.key !== 'Tab') return;
+    const items = [...dialog.querySelectorAll(FOCUSABLE)].filter((el) => el.getClientRects().length > 0);
+    if (!items.length) return;
+    const first = items[0];
+    const last = items[items.length - 1];
+    const at = document.activeElement;
+    if (e.shiftKey && (at === first || at === dialog || !dialog.contains(at))) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  });
   dialog.addEventListener('click', (e) => {
     if (e.target.closest('[data-close]')) dialog.close();
   });
@@ -274,14 +292,57 @@ panelsEl.addEventListener('click', (e) => {
   openLightbox(button);
 });
 
-const macHelp = document.getElementById('mac-help');
-const openMacHelp = setupDialog(macHelp);
-document.getElementById('mac-help-btn').addEventListener('click', (e) => openMacHelp(e.currentTarget));
+/* ---------- 설치 안내 ---------- */
+// 받기 단추·포터블 링크는 다운로드를 그대로 시작하고(기본 동작을 막지 않음) 같은 때 안내 창을 열어요.
+const install = document.getElementById('install');
+const openInstallDialog = setupDialog(install);
+const installBody = install.querySelector('.install-body');
+const dlStarted = document.getElementById('dl-started');
+const guideTabs = Array.from(document.querySelectorAll('#guide-tabs [role="tab"]'));
+const GUIDE_TITLES = { windows: 'Windows 설치 안내', portable: '포터블 안내', mac: '맥 설치 안내' };
+
+function showGuide(kind, focus = false) {
+  for (const tab of guideTabs) {
+    const on = tab.dataset.guide === kind;
+    tab.setAttribute('aria-selected', String(on));
+    tab.tabIndex = on ? 0 : -1;
+    document.getElementById(`guide-${tab.dataset.guide}`).hidden = !on;
+    if (on && focus) tab.focus();
+  }
+  document.getElementById('install-title').textContent = GUIDE_TITLES[kind];
+  installBody.scrollTop = 0;
+}
+
+document.getElementById('guide-tabs').addEventListener('click', (e) => {
+  const tab = e.target.closest('[role="tab"]');
+  if (tab) showGuide(tab.dataset.guide);
+});
+document.getElementById('guide-tabs').addEventListener('keydown', (e) => {
+  const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+  if (!step) return;
+  e.preventDefault();
+  const i = guideTabs.findIndex((t) => t.getAttribute('aria-selected') === 'true');
+  showGuide(guideTabs[(i + step + guideTabs.length) % guideTabs.length].dataset.guide, true);
+});
+
+for (const el of document.querySelectorAll('[data-install]')) {
+  el.addEventListener('click', (e) => {
+    const isLink = el.tagName === 'A';
+    // 새 탭·창으로 여는 클릭은 그대로 둬요.
+    if (isLink && (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) return;
+    dlStarted.hidden = !isLink;
+    showGuide(el.dataset.install);
+    openInstallDialog(el);
+    // 닫기 단추에 굵은 포커스 테두리가 먼저 보이지 않게 창 자체에 포커스를 둬요(Tab을 누르면 닫기 단추부터).
+    install.focus();
+  });
+}
+
 // 방문자 OS의 안내 단추를 앞에 둬요.
-const macHelpBtn = document.getElementById('mac-help-btn');
-if (visitorOs === 'mac') macHelpBtn.parentElement.prepend(macHelpBtn);
-const openWinHelp = setupDialog(document.getElementById('win-help'));
-document.getElementById('win-help-btn').addEventListener('click', (e) => openWinHelp(e.currentTarget));
+if (visitorOs === 'mac') {
+  const helpBtns = document.getElementById('help-btns');
+  helpBtns.prepend(document.getElementById('install-mac-btn'));
+}
 
 // 어두운 모드가 바뀌면 열린 큰 그림도 맞춰요.
 prefersDark.addEventListener('change', () => {
