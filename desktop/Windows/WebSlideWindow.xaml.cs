@@ -83,7 +83,19 @@ public partial class WebSlideWindow : Window
     {
         try
         {
-            await WebView.EnsureCoreWebView2Async();
+            // 로그인 정보가 exe 위치·업데이트와 상관없이 남도록 사용자 폴더에 웹 데이터를 둬요.
+            string dataFolder = System.IO.Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Slick", "WebView2");
+            var environment = await Microsoft.Web.WebView2.Core.CoreWebView2Environment.CreateAsync(null, dataFolder);
+            await WebView.EnsureCoreWebView2Async(environment);
+            // 웹 페이지가 여는 새 창(로그인 팝업 등)이 발표 화면이나 작업 화면을 가리지 않게 해요.
+            // 로그인용 직접 클릭을 허용했을 때만 같은 창에서 열어요.
+            WebView.CoreWebView2.NewWindowRequested += (_, args) =>
+            {
+                args.Handled = true;
+                if (_allowInteraction && !string.IsNullOrEmpty(args.Uri))
+                    WebView.CoreWebView2.Navigate(args.Uri);
+            };
             _isReady = true;
             if (!string.IsNullOrWhiteSpace(_pendingUrl))
             {
@@ -104,6 +116,8 @@ public partial class WebSlideWindow : Window
         {
             bool nextBlack = BlackOverlay.Visibility != Visibility.Visible;
             BlackOverlay.Visibility = nextBlack ? Visibility.Visible : Visibility.Collapsed;
+            // WebView2는 자체 창(HWND)이라 WPF 덮개가 그 위에 그려지지 않아요. 웹 화면 자체를 숨겨 창 바탕(검정)이 보이게 해요.
+            WebView.Visibility = nextBlack ? Visibility.Hidden : Visibility.Visible;
             return (true, nextBlack ? "웹 슬라이드 블랙스크린" : "웹 슬라이드 복귀");
         }
 
