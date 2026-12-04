@@ -29,3 +29,6 @@ DerivedData/
 *.app/
 /publish/
 /screens/
+
+# wrangler 로컬 캐시
+.wrangler/
