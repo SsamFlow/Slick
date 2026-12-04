@@ -250,3 +250,7 @@ dialog::backdrop {
   font-weight: 700;
   cursor: pointer;
 }
+
+.footer .legal-links { display: block; margin-top: 4px; }
+.footer .legal-links a { color: inherit; text-decoration: none; }
+.footer .legal-links a:hover { text-decoration: underline; }

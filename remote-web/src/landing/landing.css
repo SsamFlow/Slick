@@ -1804,3 +1804,7 @@ footer {
     opacity: 1;
   }
 }
+
+footer .legal-links { display: block; margin-top: 6px; }
+footer .legal-links a { color: inherit; text-decoration: none; }
+footer .legal-links a:hover { text-decoration: underline; }
