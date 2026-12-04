@@ -34,7 +34,7 @@ public partial class QrRemoteWindow : Window
     internal QrRemoteWindow(string previewUrl) : this()
     {
         SetQr(previewUrl);
-        SetConnectionStatus(RelayPill, RelayStatusText, RelayConnectionState.Connected, 1, true);
+        SetConnectionStatus(RelayPill, RelayStatusText, RelayConnectionState.Connected, 1, enabled: true, paired: true);
     }
 
     private QrRemoteWindow()
@@ -52,7 +52,8 @@ public partial class QrRemoteWindow : Window
         if (_coordinator is null) return;
         SetQr(_coordinator.GetMobileRemoteUrl());
         var relay = _coordinator.RelayService;
-        SetConnectionStatus(RelayPill, RelayStatusText, relay.State, relay.ConnectedRemotesCount, _coordinator.Settings.RelayEnabled);
+        SetConnectionStatus(RelayPill, RelayStatusText, relay.State, relay.ConnectedRemotesCount,
+            _coordinator.Settings.RelayEnabled, _coordinator.Settings.RemotePaired);
         RelayPill.ToolTip = relay.LastError;
     }
 
@@ -83,12 +84,12 @@ public partial class QrRemoteWindow : Window
         HintText.Text = ScanHint;
     }
 
-    internal static void SetConnectionStatus(Border pill, TextBlock label, RelayConnectionState state, int count, bool enabled)
+    internal static void SetConnectionStatus(Border pill, TextBlock label, RelayConnectionState state, int count,
+        bool enabled, bool paired)
     {
-        bool connected = enabled && state == RelayConnectionState.Connected && count > 0;
-        bool waiting = enabled && (state is RelayConnectionState.Connecting or RelayConnectionState.Connected);
-        label.Text = connected ? $"● 휴대폰 {count}대 연결됨"
-            : waiting ? "● 연결 기다리는 중" : "● 연결 끊김";
+        bool connected = enabled && paired && state == RelayConnectionState.Connected && count > 0;
+        bool waiting = enabled && paired && state is (RelayConnectionState.Connecting or RelayConnectionState.Connected or RelayConnectionState.Reconnecting);
+        label.Text = "● " + SsamFlowRelayService.ConnectionLabel(enabled, paired, state, count);
         pill.SetResourceReference(Border.BackgroundProperty, connected ? "OkSoft" : waiting ? "BrandSoft" : "Surface2");
         pill.SetResourceReference(TextElement.ForegroundProperty, connected ? "Ok" : waiting ? "Brand" : "Ink2");
     }

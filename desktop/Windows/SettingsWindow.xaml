@@ -333,11 +333,12 @@
                                     <StackPanel>
                                         <TextBlock Text="연결 상태" Style="{StaticResource SectionLabel}" />
                                         <Border x:Name="RelayPill" Style="{StaticResource StatusPill}">
-                                            <TextBlock x:Name="RelayDetailText" />
+                                            <TextBlock x:Name="RelayDetailText" AutomationProperties.LiveSetting="Polite" />
                                         </Border>
                                         <TextBlock x:Name="RoomCodeText" Style="{StaticResource Hint}" Margin="{StaticResource GapAbove}" />
                                         <WrapPanel Margin="{StaticResource GapAbove}">
                                             <Button Content="QR 창 열기" Style="{StaticResource PrimaryButton}" Margin="{StaticResource GapRight}" Click="OnOpenQr" />
+                                            <Button x:Name="CopyRemoteLinkButton" Content="링크 복사" Margin="{StaticResource GapRight}" Click="OnCopyRemoteLink" />
                                             <Button Content="새 QR 만들기" Click="OnRegenerateQr" />
                                         </WrapPanel>
                                     </StackPanel>

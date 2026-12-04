@@ -101,6 +101,8 @@ struct Settings: Codable, Equatable {
     var autoUpdate = true
     var debounceMS = 250
     var relayEnabled = true
+    // 예전 설정에는 휴대폰 접속 이력을 저장하지 않았어요. 항목이 없으면 꺼진 상태로 읽어요.
+    var remotePaired = false
     var relayURL = Self.relayURL
     var remoteBaseURL = Self.remoteBaseURL
     var room = token(16)
@@ -166,6 +168,7 @@ extension Settings {
         read(.autoUpdate, &autoUpdate)
         read(.debounceMS, &debounceMS)
         read(.relayEnabled, &relayEnabled)
+        read(.remotePaired, &remotePaired)
         read(.relayURL, &relayURL)
         read(.remoteBaseURL, &remoteBaseURL)
         read(.room, &room)

@@ -8,7 +8,7 @@ enum RelayState: Equatable {
         case .disabled: return "리모컨이 꺼져 있어요"
         case .connecting: return "중계 서버에 연결 중이에요"
         case .connected: return "중계 서버에 연결됐어요"
-        case .reconnecting: return "중계 서버에 다시 연결 중이에요"
+        case .reconnecting: return "다시 연결 중이에요"
         case .failed(let detail): return detail
         }
     }
@@ -23,7 +23,7 @@ struct RelayConfiguration: Equatable {
     let hostKey: String
 
     init(_ settings: Settings) {
-        enabled = settings.relayEnabled
+        enabled = settings.relayEnabled && settings.remotePaired
         base = settings.relayURL.trimmingCharacters(in: .whitespacesAndNewlines)
         origin = settings.remoteBaseURL.trimmingCharacters(in: .whitespacesAndNewlines)
         room = settings.room
@@ -91,6 +91,7 @@ final class Relay {
     }
 
     func publish(active: Bool, target: Target, status: SlideStatus) {
+        guard state == .connected, let socket else { return }
         var label = status.page ?? "대기 중"
         if target == .keynote { label = "Keynote · " + label }
         if target == .other { label = status.name ?? status.detail }
@@ -111,7 +112,7 @@ final class Relay {
             ] as [String: Any]
         ]] as [Any]).map { "42" + $0 }
         statusPacket = packet
-        if state == .connected, let socket, packet != sentStatus {
+        if packet != sentStatus {
             statusDirty = true
             pump(socket)
         }
@@ -193,8 +194,6 @@ final class Relay {
             let list = payload["members"] as? [[String: Any]] ?? []
             members = Set(list.filter { ($0["online"] as? Bool) != false }.compactMap { $0["clientId"] as? String })
             update(.connected)
-            statusDirty = true
-            pump(ws)
         case "presence":
             guard let id = payload["clientId"] as? String else { return }
             if payload["online"] as? Bool == true { members.insert(id) } else { members.remove(id) }
@@ -261,6 +260,7 @@ final class Relay {
         writer = nil
         members.removeAll()
         outgoing.removeAll()
+        statusPacket = nil
         sentStatus = nil
         statusDirty = false
     }

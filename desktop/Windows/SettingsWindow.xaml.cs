@@ -1,4 +1,5 @@
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -419,8 +420,10 @@ public partial class SettingsWindow : Window
         StartupSwitch.IsChecked = settings.StartWithWindows;
         AutoUpdateSwitch.IsChecked = settings.AutoUpdate;
         RelaySwitch.IsChecked = settings.RelayEnabled;
+        CopyRemoteLinkButton.IsEnabled = settings.RelayEnabled;
         WebInteractionSwitch.IsChecked = settings.WebInteractionAllowed;
-        QrRemoteWindow.SetConnectionStatus(RelayPill, RelayDetailText, relayState, count, settings.RelayEnabled);
+        QrRemoteWindow.SetConnectionStatus(RelayPill, RelayDetailText, relayState, count,
+            settings.RelayEnabled, settings.RemotePaired);
         RelayPill.ToolTip = relay?.LastError;
         RoomCodeText.Text = $"방 코드 · {settings.RoomCode}";
     }
@@ -477,6 +480,22 @@ public partial class SettingsWindow : Window
     }
 
     private void OnOpenQr(object sender, RoutedEventArgs e) => _coordinator?.ShowQrWindow();
+
+    private void OnCopyRemoteLink(object sender, RoutedEventArgs e)
+    {
+        if (_coordinator is null || !Settings.RelayEnabled) return;
+        if (!Settings.RemotePaired && !RunChange(_coordinator.PairRemote)) return;
+
+        try
+        {
+            Clipboard.SetText(_coordinator.GetMobileRemoteUrl());
+            ShowNotice("링크를 복사했어요.", success: true);
+        }
+        catch (ExternalException)
+        {
+            ShowNotice("링크를 복사하지 못했어요. 다시 시도해 주세요.", success: false);
+        }
+    }
 
     private void OnUninstall(object sender, RoutedEventArgs e)
     {

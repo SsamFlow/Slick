@@ -39,6 +39,8 @@ public sealed class AppSettings
     public bool StartWithWindows { get; set; } = false;
     public bool AutoUpdate { get; set; } = true;
     public bool RelayEnabled { get; set; } = true;
+    // 예전 설정에는 휴대폰 접속 이력을 저장하지 않았어요. 항목이 없으면 꺼진 상태로 읽어요.
+    public bool RemotePaired { get; set; }
     public string RelayUrl { get; set; } = "https://relay.ssamflow.com";
     public string RemoteWebBaseUrl { get; set; } = "https://slick.ssamflow.com";
     public string RoomCode { get; set; } = GenerateToken(16);

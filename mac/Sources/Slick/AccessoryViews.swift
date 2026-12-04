@@ -90,7 +90,7 @@ struct QRView: View {
                 Text("카메라로 찍으면 바로 열려요")
                     .font(SlickFont.size(12)).foregroundStyle(t.ink3)
                 HStack(spacing: 8) {
-                    Button(copied ? "복사했어요" : "링크 복사") { model.copyLink(); copied = true }
+                    Button(copied ? "복사했어요" : "링크 복사") { copied = model.copyLink() }
                     Button("새 QR 만들기") {
                         if model.remoteCount > 0 { confirm = true } else { model.renewQR() }
                     }
@@ -184,7 +184,7 @@ struct TrayView: View {
             separator
             monitorSection
             separator
-            item("휴대폰 리모컨…") { model.onShowQR() }
+            item("휴대폰 리모컨…", hint: model.connectionLabel) { model.onShowQR() }
             item("설정…") { model.onShowSettings() }
             item("업데이트 확인…") { model.showUpdates() }
             if model.updater.canInstall, let version = model.updater.latest?.version {

@@ -30,7 +30,6 @@ public sealed class SsamFlowRelayService : IDisposable
     private string _room = "";
     private string _clientId = "";
     private string _hostKey = "";
-    private JsonObject? _latestRoomStatus;
 
     public RelayConnectionState State { get; private set; } = RelayConnectionState.Disabled;
     public int ConnectedRemotesCount { get; private set; }
@@ -41,12 +40,25 @@ public sealed class SsamFlowRelayService : IDisposable
     public event Action<RelayConnectionState, int, string?>? StateChanged;
     public event Action<RemoteCommand>? CommandReceived;
 
+    internal static string ConnectionLabel(bool enabled, bool paired, RelayConnectionState state, int count)
+    {
+        if (!enabled) return "리모컨이 꺼져 있어요";
+        if (!paired) return "QR 창을 열면 연결돼요";
+        return state switch
+        {
+            RelayConnectionState.Connected when count > 0 => $"휴대폰 {count}대가 연결됐어요",
+            RelayConnectionState.Connected => "휴대폰 연결을 기다려요",
+            RelayConnectionState.Connecting => "중계 서버에 연결 중이에요",
+            RelayConnectionState.Reconnecting => "다시 연결 중이에요",
+            _ => "연결을 확인해 주세요"
+        };
+    }
+
     public void ConfigureAndStart(bool enabled, string relayBaseUrl, string remoteWebBaseUrl, string room, string clientId, string hostKey)
     {
         StopInternal();
         bool canConnect = enabled && !string.IsNullOrWhiteSpace(room) && !string.IsNullOrWhiteSpace(hostKey);
-        var nextState = canConnect ? RelayConnectionState.Connecting : RelayConnectionState.Disabled;
-        UpdateState(nextState, 0, null);
+        UpdateState(canConnect ? RelayConnectionState.Connecting : RelayConnectionState.Disabled, 0, null);
 
         // Let the outgoing receive loop release the socket and member list before changing rooms.
         Task? previous = _loopTask;
@@ -77,11 +89,7 @@ public sealed class SsamFlowRelayService : IDisposable
         });
     }
 
-    public void PublishRoomStatus(JsonObject statusObj)
-    {
-        _latestRoomStatus = statusObj;
-        _ = SendRoomStateAsync("status", statusObj);
-    }
+    public void PublishRoomStatus(JsonObject statusObj) => _ = SendRoomStateAsync("status", statusObj);
 
     private async Task RunLoopAsync(CancellationToken ct)
     {
@@ -229,7 +237,7 @@ public sealed class SsamFlowRelayService : IDisposable
             return;
         }
 
-        if (arr is null || arr.Count == 0) return;
+        if (arr is null || arr.Count == 0 || ct.IsCancellationRequested) return;
         string? eventName = arr[0]?.GetValue<string>();
         JsonNode? payload = arr.Count > 1 ? arr[1] : null;
 
@@ -249,8 +257,6 @@ public sealed class SsamFlowRelayService : IDisposable
                 }
                 LastError = null;
                 UpdateState(RelayConnectionState.Connected, _onlineMembers.Count, null);
-                if (_latestRoomStatus is not null)
-                    await SendRoomStateAsync("status", _latestRoomStatus);
                 break;
 
             case "presence":
@@ -289,7 +295,7 @@ public sealed class SsamFlowRelayService : IDisposable
     private async Task SendRoomStateAsync(string key, JsonObject value)
     {
         ClientWebSocket? ws = _ws;
-        if (ws is null || ws.State != WebSocketState.Open)
+        if (State != RelayConnectionState.Connected || ws is null || ws.State != WebSocketState.Open)
             return;
 
         var packet = new JsonArray
@@ -309,7 +315,7 @@ public sealed class SsamFlowRelayService : IDisposable
         }
         catch
         {
-            // Ignore transient send errors; reconnect loop restores state on next welcome.
+            // 다음 연결이나 상태 갱신 때 현재 상태를 다시 보내요.
         }
     }
 

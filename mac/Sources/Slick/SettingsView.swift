@@ -379,23 +379,22 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 12) {
             heading("휴대폰 리모컨")
             VStack(spacing: 0) {
-                row("휴대폰으로 제어하기", model.relayState.label) {
+                row("휴대폰으로 제어하기", nil) {
                     SlickSwitch(value: model.binding(\.relayEnabled), label: "휴대폰으로 제어하기")
                 }
                 rule
-                row("연결된 휴대폰", nil) {
+                row("연결 상태", nil) {
                     ConnectionPill(model: model)
                 }
             }.modifier(Card(theme: t))
             HStack(spacing: 8) {
                 Button {
                     model.onShowQR()
-                } label: { Label("QR 열기", systemImage: "qrcode") }
+                } label: { Label("QR 창 열기", systemImage: "qrcode") }
                     .buttonStyle(SlickButtonStyle(prominent: true, theme: t))
                     .disabled(!model.settings.relayEnabled || model.settings.mobileURL == nil)
                 Button(copied ? "복사했어요" : "링크 복사") {
-                    model.copyLink()
-                    copied = true
+                    copied = model.copyLink()
                 }
                 .buttonStyle(SlickButtonStyle(theme: t))
                 .disabled(!model.settings.relayEnabled || model.settings.mobileURL == nil)

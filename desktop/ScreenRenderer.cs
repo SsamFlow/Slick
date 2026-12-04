@@ -27,6 +27,7 @@ internal static class ScreenRenderer
             TargetMonitorIndex = MonitorService.Sample[1].Index,
             TargetMonitor = MonitorService.Sample[1].ToIdentity(),
             RelayEnabled = true,
+            RemotePaired = true,
             RoomCode = "SlickDemo23",
             KeyMappings = new Dictionary<int, SlideAction>
             {

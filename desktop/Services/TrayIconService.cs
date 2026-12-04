@@ -57,6 +57,7 @@ public sealed class TrayIconService : IDisposable
     private readonly ToolStripMenuItem _toggleWebWindowItem;
     private readonly ToolStripMenuItem _installUpdateItem;
     private readonly ToolStripMenuItem _monitorItem;
+    private readonly ToolStripMenuItem _qrItem;
     private string _monitorSummary = "";
 
     /// <summary>하위 메뉴를 열 때마다 모니터 목록을 새로 읽어요.</summary>
@@ -83,7 +84,7 @@ public sealed class TrayIconService : IDisposable
         _pptModeItem = new ToolStripMenuItem(PowerPointLabel, null, (_, _) => TargetModeRequested?.Invoke(TargetMode.PowerPoint));
         _otherModeItem = new ToolStripMenuItem(OtherAppLabel, null, (_, _) => TargetModeRequested?.Invoke(TargetMode.OtherApp));
         _toggleWebWindowItem = new ToolStripMenuItem("웹 발표 창 열기", null, (_, _) => ToggleWebWindowRequested?.Invoke());
-        var qrItem = new ToolStripMenuItem(RemoteLabel, null, (_, _) => OpenQrRequested?.Invoke());
+        _qrItem = new ToolStripMenuItem(RemoteLabel, null, (_, _) => OpenQrRequested?.Invoke());
         var settingsItem = new ToolStripMenuItem(SettingsLabel, null, (_, _) => OpenSettingsRequested?.Invoke());
         var checkUpdateItem = new ToolStripMenuItem(CheckUpdateLabel, null, (_, _) => CheckUpdateRequested?.Invoke());
         _installUpdateItem = new ToolStripMenuItem("", null, (_, _) => InstallUpdateRequested?.Invoke())
@@ -107,7 +108,7 @@ public sealed class TrayIconService : IDisposable
             _toggleWebWindowItem,
             _monitorItem,
             new ToolStripSeparator(),
-            qrItem,
+            _qrItem,
             settingsItem,
             checkUpdateItem,
             _installUpdateItem,
@@ -151,6 +152,13 @@ public sealed class TrayIconService : IDisposable
 
     public void NotifyUpdateAvailable(Version version) =>
         _notifyIcon.ShowBalloonTip(4000, "Slick", $"{version} 새 버전이 있어요", ToolTipIcon.Info);
+
+    internal void UpdateRemoteStatus(string label)
+    {
+        _qrItem.AccessibleDescription = label;
+        _qrItem.ToolTipText = label;
+        _qrItem.Invalidate();
+    }
 
     internal static string StatusTitle(TrayVisualState state) =>
         state == TrayVisualState.Paused ? "Slick 일시정지" : "Slick 켜짐";
@@ -397,6 +405,10 @@ public sealed class TrayIconService : IDisposable
             else if (monitorRow && item.Tag is string hint)
             {
                 DrawText(e.Graphics, hint, area, "Ink3", size: 12, right: true);
+            }
+            else if (item == owner._qrItem && item.AccessibleDescription is string remoteStatus)
+            {
+                DrawText(e.Graphics, remoteStatus, area, "Ink3", size: 12, right: true);
             }
 
             if (item == owner._installUpdateItem)

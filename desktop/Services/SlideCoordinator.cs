@@ -77,11 +77,11 @@ public sealed class SlideCoordinator : IDisposable
         _inputService.EmergencyTogglePressed += () => _dispatcher.InvokeAsync(ToggleActive);
 
         _relayService.CommandReceived += OnRemoteCommandReceived;
-        _relayService.StateChanged += (_, _, _) =>
+        _relayService.StateChanged += (state, _, _) =>
         {
             _dispatcher.InvokeAsync(() =>
             {
-                RefreshTrayAndRelayStatus(publishRelay: false);
+                RefreshTrayAndRelayStatus(publishRelay: state == RelayConnectionState.Connected);
                 RelayStateUpdated?.Invoke();
             });
         };
@@ -158,7 +158,8 @@ public sealed class SlideCoordinator : IDisposable
         if (!ReferenceEquals(previous.KeyMappings, next.KeyMappings))
             _inputService.KeyMappings = new Dictionary<int, SlideAction>(next.KeyMappings);
 
-        if (previous.RelayEnabled != next.RelayEnabled || previous.RelayUrl != next.RelayUrl ||
+        if (previous.RelayEnabled != next.RelayEnabled || previous.RemotePaired != next.RemotePaired ||
+            previous.RelayUrl != next.RelayUrl ||
             previous.RemoteWebBaseUrl != next.RemoteWebBaseUrl || previous.RoomCode != next.RoomCode ||
             previous.HostKey != next.HostKey)
         {
@@ -213,7 +214,7 @@ public sealed class SlideCoordinator : IDisposable
     }
 
     private void ConfigureRelay() => _relayService.ConfigureAndStart(
-        Settings.RelayEnabled,
+        Settings.RelayEnabled && Settings.RemotePaired,
         Settings.RelayUrl,
         Settings.RemoteWebBaseUrl,
         Settings.RoomCode,
@@ -468,8 +469,26 @@ public sealed class SlideCoordinator : IDisposable
         }
     }
 
+    internal void PairRemote()
+    {
+        if (!Settings.RemotePaired)
+            UpdateSettings(settings => settings.RemotePaired = true);
+    }
+
     public void ShowQrWindow()
     {
+        try
+        {
+            PairRemote();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            const string message = "리모컨 설정을 저장하지 못했어요. 다시 시도해 주세요.";
+            AddLog("휴대폰 리모컨", message, false);
+            _osdWindow.ShowToast(message, "!");
+            return;
+        }
+
         if (_qrWindow is null || !_qrWindow.IsVisible)
         {
             _qrWindow = new QrRemoteWindow(this);
@@ -659,8 +678,11 @@ public sealed class SlideCoordinator : IDisposable
 
         PlacePowerPointShow(ppt, monitors);
         _trayService.UpdateState(visual, mode, monitors.Monitor?.Index ?? 0, IsWebWindowOpen, Settings.UsesWebViewer, monitors.Missing);
+        _trayService.UpdateRemoteStatus(SsamFlowRelayService.ConnectionLabel(Settings.RelayEnabled,
+            Settings.RemotePaired, _relayService.State, _relayService.ConnectedRemotesCount));
 
-        if (publishRelay && _relayService.State == RelayConnectionState.Connected)
+        if (publishRelay && Settings.RelayEnabled && Settings.RemotePaired &&
+            _relayService.State == RelayConnectionState.Connected)
         {
             string slideLabel = mode switch
             {

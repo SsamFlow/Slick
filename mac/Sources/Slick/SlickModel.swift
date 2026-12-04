@@ -51,6 +51,7 @@ final class SlickModel: ObservableObject {
             var example = Settings()
             example.target = sampleTarget
             example.room = "SlickDemo2026abc"
+            example.remotePaired = true
             // 예시 모니터 3대: 가운데 주 모니터, 왼쪽 프로젝터(발표), 오른쪽 세로형. NSScreen처럼 y가 위로 커져요.
             example.monitorID = 2
             example.monitorName = "EPSON PJ"
@@ -154,8 +155,10 @@ final class SlickModel: ObservableObject {
         return settings.target.title
     }
     var connectionLabel: String {
+        guard settings.relayEnabled else { return RelayState.disabled.label }
+        guard settings.remotePaired else { return "QR 창을 열면 연결돼요" }
         guard relayState == .connected else { return relayState.label }
-        return remoteCount == 0 ? "휴대폰 연결을 기다려요" : "휴대폰 \(remoteCount)대 연결됨"
+        return remoteCount == 0 ? "휴대폰 연결을 기다려요" : "휴대폰 \(remoteCount)대가 연결됐어요"
     }
 
     func start(quietLaunch: Bool) {
@@ -171,9 +174,10 @@ final class SlickModel: ObservableObject {
         hotKeyReady = input.registerHotKey()
         if !hotKeyReady { log("단축키", "⌃⌥P를 등록하지 못했어요", false) }
         relay.onState = { [weak self] state, count in
-            self?.relayState = state
-            self?.remoteCount = count
-            self?.onStatusChange()
+            guard let self else { return }
+            self.relayState = state
+            self.remoteCount = count
+            self.publish()
         }
         relay.onCommand = { [weak self] action in
             // 전달 확인을 먼저 내보낼 수 있도록 AppleScript 실행을 다음 작업으로 넘겨요.
@@ -372,6 +376,8 @@ final class SlickModel: ObservableObject {
         return SlideStatus(ready: true, black: black, name: window.label, detail: "넘길 창 · " + window.label)
     }
 
+    func pairRemote() { set(\.remotePaired, true) }
+
     func renewQR() {
         var updated = settings
         updated.renewRoom()
@@ -380,10 +386,11 @@ final class SlickModel: ObservableObject {
 
     func reconnectRelay() { relay.configure(settings, reconnect: true) }
 
-    func copyLink() {
-        guard let url = settings.mobileURL else { return }
+    func copyLink() -> Bool {
+        guard settings.relayEnabled, let url = settings.mobileURL else { return false }
+        pairRemote()
         NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(url.absoluteString, forType: .string)
+        return NSPasteboard.general.setString(url.absoluteString, forType: .string)
     }
 
     func refresh() {
@@ -424,7 +431,9 @@ final class SlickModel: ObservableObject {
     }
 
     private func publish() {
-        relay.publish(active: settings.active, target: settings.target, status: slide)
+        if settings.relayEnabled, settings.remotePaired, relayState == .connected {
+            relay.publish(active: settings.active, target: settings.target, status: slide)
+        }
         onStatusChange()
     }
 

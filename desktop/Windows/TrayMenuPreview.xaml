@@ -59,7 +59,11 @@
             </Border>
             <Border Style="{StaticResource MenuDivider}" />
             <Border Style="{StaticResource MenuRow}">
-                <TextBlock x:Name="RemoteText" VerticalAlignment="Center" />
+                <DockPanel>
+                    <TextBlock x:Name="RemoteStatusText" DockPanel.Dock="Right" VerticalAlignment="Center"
+                               FontSize="12" Foreground="{DynamicResource Ink3}" />
+                    <TextBlock x:Name="RemoteText" VerticalAlignment="Center" />
+                </DockPanel>
             </Border>
             <Border Style="{StaticResource MenuRow}">
                 <TextBlock x:Name="SettingsText" VerticalAlignment="Center" />

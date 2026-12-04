@@ -183,6 +183,7 @@ final class SlickDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func openQR() {
+        model.pairRemote()
         if qrWindow == nil {
             qrWindow = makeWindow("휴대폰 리모컨", size: QRView.size, content: QRView(model: model))
         }

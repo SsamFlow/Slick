@@ -23,6 +23,8 @@ public partial class TrayMenuPreview : UserControl
         MonitorMenuText.Text = TrayIconService.MonitorMenuLabel;
         MonitorSummaryText.Text = "모니터 2";
         RemoteText.Text = TrayIconService.RemoteLabel;
+        RemoteStatusText.Text = SsamFlowRelayService.ConnectionLabel(enabled: true, paired: true,
+            state: RelayConnectionState.Connected, count: 1);
         SettingsText.Text = TrayIconService.SettingsLabel;
         CheckUpdateText.Text = TrayIconService.CheckUpdateLabel;
         InstallUpdateText.Text = TrayIconService.InstallUpdateLabel(new Version(1, 2, 0));
