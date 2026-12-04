@@ -2,6 +2,8 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "slick-remote",
   "compatibility_date": "2026-04-01",
+  // 배포 전에 늘 빌드해요(Workers Builds에서 빌드 명령을 비워 둬도 dist가 만들어져요).
+  "build": { "command": "npm run build" },
   "routes": [{ "pattern": "slick.ssamflow.com", "custom_domain": true }],
   "assets": {
     "directory": "./dist",
