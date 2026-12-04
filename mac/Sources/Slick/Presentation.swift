@@ -189,7 +189,7 @@ final class WebPresentation: NSObject, WKNavigationDelegate, WKUIDelegate {
         panel.setFrame(screen.frame, display: true)
         panel.interactive = interactive
         let address = url.trimmingCharacters(in: .whitespacesAndNewlines)
-        let withScheme = address.contains("://") ? address : "https://" + address
+        let withScheme = Self.normalizeSlideURL(address.contains("://") ? address : "https://" + address)
         guard let target = URL(string: withScheme), ["https", "http"].contains(target.scheme ?? ""),
               target.host != nil else {
             hide()
@@ -262,6 +262,30 @@ final class WebPresentation: NSObject, WKNavigationDelegate, WKUIDelegate {
         loaded = false
         detail = "웹 슬라이드를 불러오지 못했어요"
         onChange()
+    }
+
+    /// 구글 슬라이드 편집·발표 주소를 로그인 없이 보는 «임베드» 보기로 바꿔요.
+    static func normalizeSlideURL(_ url: String) -> String {
+        let pattern = #"^https?://docs\.google\.com/presentation/d/(e/)?([A-Za-z0-9_-]+)"#
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]),
+              let match = regex.firstMatch(in: url, range: NSRange(url.startIndex..., in: url)),
+              let idRange = Range(match.range(at: 2), in: url) else { return url }
+        let kind = match.range(at: 1).location != NSNotFound ? "e/" : ""
+        return "https://docs.google.com/presentation/d/\(kind)\(url[idRange])/embed?start=false&loop=false&rm=minimal"
+    }
+
+    /// 로그인 화면으로 넘어가지 않게 해요. 로그인용 직접 클릭을 켰을 때만 열어요.
+    func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
+                 decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        let url = navigationAction.request.url
+        let signIn = url?.host?.lowercased() == "accounts.google.com" || (url?.path.hasPrefix("/ServiceLogin") ?? false)
+        if signIn, !panel.interactive {
+            detail = "로그인 화면은 막았어요. 링크 공유를 «링크가 있는 모든 사용자»로 바꿔 주세요"
+            onChange()
+            decisionHandler(.cancel)
+            return
+        }
+        decisionHandler(.allow)
     }
 
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,

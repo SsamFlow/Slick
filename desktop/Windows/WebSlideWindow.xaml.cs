@@ -11,8 +11,9 @@ public partial class WebSlideWindow : Window
     private bool _isReady;
     private string? _pendingUrl;
     private bool _allowInteraction;
+    private Window? _blackCover;
 
-    public bool IsBlackScreen => BlackOverlay.Visibility == Visibility.Visible;
+    public bool IsBlackScreen => _blackCover?.IsVisible == true;
 
     public WebSlideWindow()
     {
@@ -60,7 +61,76 @@ public partial class WebSlideWindow : Window
             bounds.Width,
             bounds.Height,
             NativeMethods.SWP_NOZORDER | NativeMethods.SWP_NOACTIVATE | NativeMethods.SWP_SHOWWINDOW);
+        if (IsBlackScreen) PlaceBlackCover();
     }
+
+    private void SetBlackCover(bool show)
+    {
+        if (!show)
+        {
+            _blackCover?.Hide();
+            return;
+        }
+        if (_blackCover is null)
+        {
+            _blackCover = new Window
+            {
+                WindowStyle = WindowStyle.None,
+                ResizeMode = ResizeMode.NoResize,
+                ShowInTaskbar = false,
+                ShowActivated = false,
+                Topmost = true,
+                Focusable = false,
+                Background = System.Windows.Media.Brushes.Black,
+                Title = "Slick 블랙스크린"
+            };
+            _blackCover.SourceInitialized += (_, _) =>
+            {
+                IntPtr cover = new WindowInteropHelper(_blackCover).Handle;
+                long ex = NativeMethods.GetWindowLongPtr(cover, NativeMethods.GWL_EXSTYLE).ToInt64();
+                ex |= NativeMethods.WS_EX_TOOLWINDOW | NativeMethods.WS_EX_NOACTIVATE;
+                NativeMethods.SetWindowLongPtr(cover, NativeMethods.GWL_EXSTYLE, new IntPtr(ex));
+            };
+        }
+        _blackCover.Show();
+        PlaceBlackCover();
+    }
+
+    private void PlaceBlackCover()
+    {
+        if (_blackCover is null) return;
+        IntPtr viewer = new WindowInteropHelper(this).Handle;
+        IntPtr cover = new WindowInteropHelper(_blackCover).Handle;
+        if (viewer == IntPtr.Zero || cover == IntPtr.Zero) return;
+        if (!NativeMethods.GetWindowRect(viewer, out var rect)) return;
+        NativeMethods.SetWindowPos(cover, new IntPtr(-1), rect.Left, rect.Top, rect.Right - rect.Left, rect.Bottom - rect.Top,
+            NativeMethods.SWP_NOACTIVATE | NativeMethods.SWP_SHOWWINDOW);
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        _blackCover?.Close();
+        base.OnClosed(e);
+    }
+
+    /// <summary>구글 슬라이드 편집·발표 주소를 로그인 없이 보는 «임베드» 보기로 바꿔요.</summary>
+    internal static string NormalizeSlideUrl(string url)
+    {
+        var match = System.Text.RegularExpressions.Regex.Match(url,
+            @"^https?://docs\.google\.com/presentation/d/(e/)?([A-Za-z0-9_-]+)",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        if (!match.Success) return url;
+        string kind = match.Groups[1].Success ? "e/" : "";
+        return $"https://docs.google.com/presentation/d/{kind}{match.Groups[2].Value}/embed?start=false&loop=false&rm=minimal";
+    }
+
+    private static bool IsGoogleSignIn(string? uri) =>
+        Uri.TryCreate(uri, UriKind.Absolute, out var parsed) &&
+        (parsed.Host.Equals("accounts.google.com", StringComparison.OrdinalIgnoreCase) ||
+         parsed.AbsolutePath.StartsWith("/ServiceLogin", StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>로그인이 필요한 주소라 막았을 때 알려요.</summary>
+    public event Action? SignInBlocked;
 
     public async Task NavigateAsync(string url)
     {
@@ -69,6 +139,7 @@ public partial class WebSlideWindow : Window
                             url.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
             ? url
             : "https://" + url;
+        normalized = NormalizeSlideUrl(normalized);
 
         if (!_isReady)
         {
@@ -96,6 +167,13 @@ public partial class WebSlideWindow : Window
                 if (_allowInteraction && !string.IsNullOrEmpty(args.Uri))
                     WebView.CoreWebView2.Navigate(args.Uri);
             };
+            // 로그인 화면으로 넘어가지 않게 해요. 로그인용 직접 클릭을 허용했을 때만 열어요.
+            WebView.CoreWebView2.NavigationStarting += (_, args) =>
+            {
+                if (_allowInteraction || !IsGoogleSignIn(args.Uri)) return;
+                args.Cancel = true;
+                SignInBlocked?.Invoke();
+            };
             _isReady = true;
             if (!string.IsNullOrWhiteSpace(_pendingUrl))
             {
@@ -114,10 +192,10 @@ public partial class WebSlideWindow : Window
     {
         if (action == SlideAction.BlackScreen)
         {
-            bool nextBlack = BlackOverlay.Visibility != Visibility.Visible;
-            BlackOverlay.Visibility = nextBlack ? Visibility.Visible : Visibility.Collapsed;
-            // WebView2는 자체 창(HWND)이라 WPF 덮개가 그 위에 그려지지 않아요. 웹 화면 자체를 숨겨 창 바탕(검정)이 보이게 해요.
-            WebView.Visibility = nextBlack ? Visibility.Hidden : Visibility.Visible;
+            bool nextBlack = !IsBlackScreen;
+            // WebView2는 자체 창(HWND)이라 WPF 덮개가 그 위에 그려지지 않아요.
+            // 웹 페이지는 건드리지 않고(포커스·표시 상태가 바뀌면 구글이 로그인 창을 띄울 수 있어요) 위에 검은 창을 따로 띄워요.
+            SetBlackCover(nextBlack);
             return (true, nextBlack ? "웹 슬라이드 블랙스크린" : "웹 슬라이드 복귀");
         }
 

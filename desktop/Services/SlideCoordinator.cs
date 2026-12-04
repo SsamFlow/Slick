@@ -231,6 +231,8 @@ public sealed class SlideCoordinator : IDisposable
         if (_webSlideWindow is null)
         {
             _webSlideWindow = new WebSlideWindow();
+            _webSlideWindow.SignInBlocked += () => _dispatcher.Invoke(() =>
+                AddLog("웹 슬라이드", "로그인 화면은 막았어요. 링크 공유를 «링크가 있는 모든 사용자»로 바꾸거나, 로그인용 직접 클릭을 켜고 한 번 로그인해 주세요", false));
             _webSlideWindow.Closed += (_, _) =>
             {
                 _webSlideWindow = null;

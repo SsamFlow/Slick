@@ -11,6 +11,5 @@
         Background="#000000">
     <Grid>
         <wv2:WebView2 x:Name="WebView" DefaultBackgroundColor="Black" />
-        <Grid x:Name="BlackOverlay" Background="#000000" Visibility="Collapsed" />
     </Grid>
 </Window>
