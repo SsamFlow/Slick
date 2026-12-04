@@ -382,7 +382,7 @@ public partial class SettingsWindow : Window
         OtherAppTargetHint.Text = otherTarget is null
             ? "발표 모니터에 PDF나 발표 화면을 띄우면 자동으로 잡아요"
             : "발표 모니터에서 맨 위에 있는 창에 PageDown·PageUp 키를 보내요";
-        QuietSendMode.IsChecked = settings.OtherAppSendMethod == OtherAppSendMethod.Quiet;
+        QuietSendMode.IsChecked = settings.OtherAppKeyMethod == OtherAppSendMethod.Quiet;
         SureSendMode.IsChecked = settings.OtherAppKeyMethod == OtherAppSendMethod.Sure;
         MovePowerPointSwitch.IsChecked = settings.MovePowerPointShow;
         CloseWebButton.IsEnabled = _coordinator?.IsWebWindowOpen == true;
