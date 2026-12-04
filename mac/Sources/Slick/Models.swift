@@ -2,7 +2,7 @@ import AppKit
 import Foundation
 
 enum Target: String, CaseIterable, Identifiable, Codable {
-    case powerpoint, keynote, webslide
+    case powerpoint, keynote, webslide, other
 
     var id: Self { self }
     var title: String {
@@ -10,6 +10,7 @@ enum Target: String, CaseIterable, Identifiable, Codable {
         case .powerpoint: return "PowerPoint"
         case .keynote: return "Keynote"
         case .webslide: return "웹 슬라이드"
+        case .other: return "다른 프로그램"
         }
     }
     var subtitle: String {
@@ -17,6 +18,7 @@ enum Target: String, CaseIterable, Identifiable, Codable {
         case .powerpoint: return "슬라이드 쇼"
         case .keynote: return "프레젠테이션"
         case .webslide: return "구글 슬라이드 · Canva"
+        case .other: return "PDF·브라우저·Canva 발표 등 발표 모니터에 띄운 창"
         }
     }
     var icon: String {
@@ -24,15 +26,18 @@ enum Target: String, CaseIterable, Identifiable, Codable {
         case .powerpoint: return "p.square"
         case .keynote: return "play.rectangle"
         case .webslide: return "globe"
+        case .other: return "macwindow"
         }
     }
     var bundleID: String? {
         switch self {
         case .powerpoint: return "com.microsoft.Powerpoint"
         case .keynote: return "com.apple.iWork.Keynote"
-        case .webslide: return nil
+        case .webslide, .other: return nil
         }
     }
+    /// AppleScript로 제어하는 앱(자동화 권한이 필요해요).
+    var usesAutomation: Bool { bundleID != nil }
 }
 
 enum SlideAction: String, CaseIterable, Identifiable, Codable {
@@ -90,6 +95,8 @@ struct Settings: Codable, Equatable {
     var monitorHeight: Double?
     var webURL = ""
     var webInteraction = false
+    /// «다른 프로그램» 넘기는 방식: 조용히(기본) / 확실하게(잠깐 앞으로 가져왔다 돌아와요).
+    var otherSendMode: OtherSendMode = .quiet
     var showOSD = true
     var startAtLogin = false
     var autoUpdate = true
@@ -146,6 +153,7 @@ extension Settings {
         // 예전 기본값(구글 슬라이드 첫 화면)은 로그인 화면이 떠서 비워 둬요.
         if !WebPresentation.isUsableSlideURL(webURL) { webURL = "" }
         read(.webInteraction, &webInteraction)
+        read(.otherSendMode, &otherSendMode)
         read(.showOSD, &showOSD)
         read(.startAtLogin, &startAtLogin)
         read(.autoUpdate, &autoUpdate)
@@ -216,6 +224,8 @@ struct SlideStatus {
     var current: Int?
     var total: Int?
     var black = false
+    /// «다른 프로그램» 모드에서 잡힌 창 이름(«Chrome · 문서.pdf»).
+    var name: String?
     var detail = "발표를 시작해 주세요"
 
     var page: String? {

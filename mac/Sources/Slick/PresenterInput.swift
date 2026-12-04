@@ -72,6 +72,8 @@ final class PresenterInput {
             if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
             return pass
         }
+        // Slick이 다른 프로그램에 보낸 키는 다시 가로채지 않아요(눌린 키 목록도 건드리지 않아요).
+        if event.getIntegerValueField(.eventSourceUserData) == SlickEventMark.value { return pass }
         let key = UInt16(truncatingIfNeeded: event.getIntegerValueField(.keyboardEventKeycode))
         if type == .keyUp { return swallowed.remove(key) == nil ? pass : nil }
         guard type == .keyDown else { return pass }

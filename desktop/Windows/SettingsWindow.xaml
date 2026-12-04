@@ -85,12 +85,13 @@
                         <Grid>
                             <StackPanel x:Name="DisplayPage">
                                 <TextBlock Text="무엇을 넘길까요?" Style="{StaticResource SectionLabel}" />
-                                <UniformGrid Columns="2" Margin="{StaticResource SectionGap}">
+                                <UniformGrid Columns="3" Margin="{StaticResource SectionGap}">
                                     <RadioButton x:Name="PowerPointMode" GroupName="Modes" Style="{StaticResource ChoiceCard}"
+                                                 VerticalContentAlignment="Top"
                                                  Margin="{StaticResource GapRight}" AutomationProperties.Name="PowerPoint" Click="OnModeChanged">
-                                        <StackPanel Orientation="Horizontal">
+                                        <StackPanel>
                                             <Border Width="34" Height="34" CornerRadius="{StaticResource RadiusControl}"
-                                                    Margin="{StaticResource GapRight}">
+                                                    HorizontalAlignment="Left" Margin="{StaticResource GapBelow}">
                                                 <Border.Style>
                                                     <Style TargetType="{x:Type Border}">
                                                         <Setter Property="Background" Value="{DynamicResource Surface2}" />
@@ -105,16 +106,16 @@
                                                 </Border.Style>
                                                 <TextBlock Text="P" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                             </Border>
-                                            <StackPanel VerticalAlignment="Center">
-                                                <TextBlock Text="PowerPoint" />
-                                                <TextBlock Text="슬라이드 쇼를 바로 넘겨요" Style="{StaticResource Hint}" FontWeight="Normal" />
-                                            </StackPanel>
+                                            <TextBlock Text="PowerPoint" />
+                                            <TextBlock Text="슬라이드 쇼를 바로 넘겨요" Style="{StaticResource Hint}" FontWeight="Normal" />
                                         </StackPanel>
                                     </RadioButton>
                                     <RadioButton x:Name="WebMode" GroupName="Modes" Style="{StaticResource ChoiceCard}"
+                                                 VerticalContentAlignment="Top" Margin="{StaticResource GapRight}"
                                                  AutomationProperties.Name="웹 슬라이드" Click="OnModeChanged">
-                                        <StackPanel Orientation="Horizontal">
-                                            <Border Width="34" Height="34" CornerRadius="{StaticResource RadiusControl}" Margin="{StaticResource GapRight}">
+                                        <StackPanel>
+                                            <Border Width="34" Height="34" CornerRadius="{StaticResource RadiusControl}"
+                                                    HorizontalAlignment="Left" Margin="{StaticResource GapBelow}">
                                                 <Border.Style>
                                                     <Style TargetType="{x:Type Border}">
                                                         <Setter Property="Background" Value="{DynamicResource Surface2}" />
@@ -130,10 +131,34 @@
                                                 <TextBlock Text="&#xE774;" FontFamily="{StaticResource IconFont}" FontSize="18"
                                                            HorizontalAlignment="Center" VerticalAlignment="Center" />
                                             </Border>
-                                            <StackPanel VerticalAlignment="Center">
-                                                <TextBlock Text="웹 슬라이드" />
-                                                <TextBlock Text="구글 슬라이드 · Canva" Style="{StaticResource Hint}" FontWeight="Normal" />
-                                            </StackPanel>
+                                            <TextBlock Text="웹 슬라이드" />
+                                            <TextBlock Text="구글 슬라이드 · Canva를 Slick 창에 띄워요" Style="{StaticResource Hint}" FontWeight="Normal" />
+                                        </StackPanel>
+                                    </RadioButton>
+                                    <RadioButton x:Name="OtherAppMode" GroupName="Modes" Style="{StaticResource ChoiceCard}"
+                                                 VerticalContentAlignment="Top"
+                                                 AutomationProperties.Name="다른 프로그램" Click="OnModeChanged">
+                                        <StackPanel>
+                                            <Border Width="34" Height="34" CornerRadius="{StaticResource RadiusControl}"
+                                                    HorizontalAlignment="Left" Margin="{StaticResource GapBelow}">
+                                                <Border.Style>
+                                                    <Style TargetType="{x:Type Border}">
+                                                        <Setter Property="Background" Value="{DynamicResource Surface2}" />
+                                                        <Setter Property="TextElement.Foreground" Value="{DynamicResource Ink2}" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsChecked, ElementName=OtherAppMode}" Value="True">
+                                                                <Setter Property="Background" Value="{DynamicResource BrandSoft}" />
+                                                                <Setter Property="TextElement.Foreground" Value="{DynamicResource Brand}" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Border.Style>
+                                                <TextBlock Text="&#xE71D;" FontFamily="{StaticResource IconFont}" FontSize="18"
+                                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            </Border>
+                                            <TextBlock Text="다른 프로그램" />
+                                            <TextBlock x:Name="OtherAppModeHint" Text="PDF·브라우저·Canva 발표 등 모니터 2에 띄운 창"
+                                                       Style="{StaticResource Hint}" FontWeight="Normal" />
                                         </StackPanel>
                                     </RadioButton>
                                 </UniformGrid>
@@ -183,6 +208,41 @@
                                                           AutomationProperties.Name="로그인용 직접 클릭 허용" Click="OnToggleSetting" />
                                                 <TextBlock VerticalAlignment="Center" Text="로그인용 직접 클릭 허용" />
                                             </DockPanel>
+                                        </Border>
+                                    </StackPanel>
+                                </Border>
+
+                                <Border x:Name="OtherAppPanel" Style="{StaticResource Card}" Margin="{StaticResource SectionGap}"
+                                        Visibility="Collapsed">
+                                    <StackPanel>
+                                        <StackPanel Margin="{StaticResource RowPadding}">
+                                            <TextBlock Text="지금 잡힌 창" Style="{StaticResource SectionLabel}" />
+                                            <TextBlock x:Name="OtherAppTargetText" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                                       AutomationProperties.LiveSetting="Polite" />
+                                            <TextBlock x:Name="OtherAppTargetHint" Style="{StaticResource Hint}" />
+                                        </StackPanel>
+                                        <Border BorderBrush="{DynamicResource Line}" BorderThickness="{StaticResource DividerTop}" Padding="{StaticResource RowPadding}">
+                                            <StackPanel>
+                                                <TextBlock Text="넘기는 방식" Style="{StaticResource SectionLabel}" />
+                                                <UniformGrid Columns="2">
+                                                    <RadioButton x:Name="QuietSendMode" GroupName="SendMethods" Style="{StaticResource SelectedChoice}"
+                                                                 VerticalContentAlignment="Top" Margin="{StaticResource GapRight}"
+                                                                 AutomationProperties.Name="조용히" Click="OnSendMethodChanged">
+                                                        <StackPanel>
+                                                            <TextBlock Text="조용히" />
+                                                            <TextBlock Text="포커스를 옮기지 않아요" Style="{StaticResource Hint}" FontWeight="Normal" />
+                                                        </StackPanel>
+                                                    </RadioButton>
+                                                    <RadioButton x:Name="SureSendMode" GroupName="SendMethods" Style="{StaticResource SelectedChoice}"
+                                                                 VerticalContentAlignment="Top"
+                                                                 AutomationProperties.Name="확실하게" Click="OnSendMethodChanged">
+                                                        <StackPanel>
+                                                            <TextBlock Text="확실하게" />
+                                                            <TextBlock Text="잠깐 포커스가 옮겨졌다 돌아와요" Style="{StaticResource Hint}" FontWeight="Normal" />
+                                                        </StackPanel>
+                                                    </RadioButton>
+                                                </UniformGrid>
+                                            </StackPanel>
                                         </Border>
                                     </StackPanel>
                                 </Border>

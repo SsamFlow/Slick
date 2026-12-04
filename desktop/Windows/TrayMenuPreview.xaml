@@ -47,6 +47,9 @@
                 <TextBlock x:Name="WebText" Margin="{StaticResource MenuCheckInset}" VerticalAlignment="Center" />
             </Border>
             <Border Style="{StaticResource MenuRow}">
+                <TextBlock x:Name="OtherAppText" Margin="{StaticResource MenuCheckInset}" VerticalAlignment="Center" />
+            </Border>
+            <Border Style="{StaticResource MenuRow}">
                 <DockPanel>
                     <TextBlock DockPanel.Dock="Right" Text="›" Foreground="{DynamicResource Ink3}"
                                Margin="{StaticResource GapLeft}" VerticalAlignment="Center" />

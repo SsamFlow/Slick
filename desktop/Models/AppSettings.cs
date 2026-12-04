@@ -25,6 +25,8 @@ public sealed class AppSettings
     public bool MovePowerPointShow { get; set; } = true;
     public string WebSlideUrl { get; set; } = "";
     public bool WebInteractionAllowed { get; set; } = false;
+    /// <summary>다른 프로그램 모드에서 키를 보내는 방식. 예전 설정 파일에는 없어서 기본값(조용히)을 써요.</summary>
+    public OtherAppSendMethod OtherAppSendMethod { get; set; } = OtherAppSendMethod.Quiet;
     public string? BoundDeviceName { get; set; }
     public string? BoundDeviceLabel { get; set; }
     public bool InterceptAllDevicesWhenUnbound { get; set; } = true;

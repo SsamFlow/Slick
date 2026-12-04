@@ -141,7 +141,7 @@ struct SettingsView: View {
         if model.hasError {
             return model.inputReady ? model.slide.detail : "일반에서 손쉬운 사용 권한을 확인해 주세요"
         }
-        var parts = [model.settings.target.title, model.monitorLabel]
+        var parts = [model.targetSummary, model.monitorLabel]
         if model.remoteCount > 0 { parts.append("휴대폰 \(model.remoteCount)대 연결") }
         return parts.joined(separator: " · ")
     }
@@ -160,28 +160,13 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 8) {
                 heading("무엇을 넘길까요?")
-                HStack(spacing: 10) {
-                    ForEach(Target.allCases) { target in
-                        let chosen = target == model.settings.target
-                        Button { model.select(target) } label: {
-                            HStack(spacing: 8) {
-                                Image(systemName: target.icon)
-                                    .font(.system(size: 17, weight: .medium))
-                                    .frame(width: 32, height: 34)
-                                    .foregroundStyle(chosen ? t.brand : t.ink2)
-                                    .background(chosen ? t.brandSoft : t.surface2, in: RoundedRectangle(cornerRadius: 8))
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(target.title).font(SlickFont.size(14, weight: .semibold))
-                                    Text(target.subtitle).font(SlickFont.size(10.5)).foregroundStyle(t.ink3)
-                                }.lineLimit(1)
-                                Spacer(minLength: 0)
-                            }
-                            .padding(.horizontal, 9).frame(height: 60)
-                            .background(t.surface, in: RoundedRectangle(cornerRadius: 12))
-                            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(chosen ? t.brand : t.line, lineWidth: 1.5))
-                            .overlay(RoundedRectangle(cornerRadius: 14).stroke(t.brand.opacity(chosen ? 0.13 : 0), lineWidth: 3))
-                        }.buttonStyle(.plain)
-                            .accessibilityAddTraits(chosen ? .isSelected : [])
+                // 4개를 2×2로 놓아요(한 줄 4개는 이름이 잘려요).
+                let targets = Target.allCases
+                VStack(spacing: 8) {
+                    ForEach(Array(stride(from: 0, to: targets.count, by: 2)), id: \.self) { start in
+                        HStack(spacing: 8) {
+                            ForEach(targets[start..<min(start + 2, targets.count)]) { targetCard($0) }
+                        }
                     }
                 }
             }
@@ -200,11 +185,14 @@ struct SettingsView: View {
                     MonitorMap(monitors: model.monitors,
                                selected: missing ? nil : model.monitor?.id,
                                substitute: missing ? model.monitor?.id : nil,
-                               maxHeight: render ? 100 : 140) { model.selectMonitor($0) }
+                               maxHeight: render ? 84 : 140) { model.selectMonitor($0) }
                 }
                 if model.monitorMissing { missingMonitor }
-                if model.settings.target != .webslide {
+                if model.settings.target.usesAutomation {
                     Text("Keynote·PowerPoint의 발표 모니터 설정을 따라요")
+                        .font(SlickFont.size(12)).foregroundStyle(t.ink3)
+                } else if model.settings.target == .other {
+                    Text("이 모니터에서 맨 앞에 있는 창을 넘겨요")
                         .font(SlickFont.size(12)).foregroundStyle(t.ink3)
                 }
             }
@@ -218,6 +206,59 @@ struct SettingsView: View {
                 }
             }.modifier(Card(theme: t))
             if model.settings.target == .webslide { webOptions }
+            if model.settings.target == .other { otherOptions }
+        }
+    }
+
+    private func targetCard(_ target: Target) -> some View {
+        let chosen = target == model.settings.target
+        return Button { model.select(target) } label: {
+            HStack(spacing: 8) {
+                Image(systemName: target.icon)
+                    .font(.system(size: 17, weight: .medium))
+                    .frame(width: 32, height: 34)
+                    .foregroundStyle(chosen ? t.brand : t.ink2)
+                    .background(chosen ? t.brandSoft : t.surface2, in: RoundedRectangle(cornerRadius: 8))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(target.title).font(SlickFont.size(14, weight: .semibold)).lineLimit(1)
+                    Text(target.subtitle).font(SlickFont.size(10.5)).foregroundStyle(t.ink3)
+                        .lineLimit(2).minimumScaleFactor(0.85)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 9).frame(maxWidth: .infinity).frame(height: 54)
+            .background(t.surface, in: RoundedRectangle(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(chosen ? t.brand : t.line, lineWidth: 1.5))
+            .overlay(RoundedRectangle(cornerRadius: 14).stroke(t.brand.opacity(chosen ? 0.13 : 0), lineWidth: 3))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(chosen ? .isSelected : [])
+    }
+
+    /// 다른 프로그램: 지금 잡힌 창과 넘기는 방식.
+    private var otherOptions: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            VStack(spacing: 0) {
+                row("넘길 창", model.slide.name == nil ? model.slide.detail : nil) {
+                    if let name = model.slide.name {
+                        Text(name).font(SlickFont.size(13, weight: .semibold)).foregroundStyle(t.brand)
+                            .lineLimit(1).truncationMode(.middle).frame(maxWidth: 250, alignment: .trailing)
+                    }
+                    Button("다시 찾기") { model.refresh() }
+                        .buttonStyle(SettingsButtonStyle(theme: t))
+                }
+                rule
+                row("넘기는 방식", model.settings.otherSendMode == .quiet
+                    ? "앞으로 가져오지 않고 그 앱에 키만 보내요"
+                    : "잠깐 그 앱을 앞으로 가져왔다 돌아와요") {
+                    SegmentPicker(options: OtherSendMode.allCases, selection: model.binding(\.otherSendMode),
+                                  title: \.title, theme: t)
+                }
+            }.modifier(Card(theme: t))
+            Text("같은 앱 창이 작업 모니터에도 있거나 조용히로 안 넘어가면 «확실하게»를 골라 주세요")
+                .font(SlickFont.size(12)).foregroundStyle(t.ink3)
         }
     }
 
@@ -375,7 +416,7 @@ struct SettingsView: View {
                 }
                 rule
                 row("자동화", "PowerPoint와 Keynote의 발표를 제어해요") {
-                    if model.settings.target != .webslide {
+                    if model.settings.target.usesAutomation {
                         Button("권한 요청") { model.requestAutomation() }
                             .buttonStyle(SettingsButtonStyle(theme: t))
                     }
@@ -527,6 +568,35 @@ private struct SettingsButtonStyle: ButtonStyle {
                         in: RoundedRectangle(cornerRadius: 6))
             .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(prominent ? theme.brandFill : theme.strongLine))
             .opacity(!enabled ? 0.45 : configuration.isPressed && prominent ? 0.72 : 1)
+    }
+}
+
+/// 두세 가지 중 하나를 고르는 작은 단추 묶음(화면 저장에서도 그대로 그려져요).
+private struct SegmentPicker<Option: Hashable & Identifiable>: View {
+    let options: [Option]
+    @Binding var selection: Option
+    let title: KeyPath<Option, String>
+    let theme: Theme
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(options) { option in
+                let chosen = option == selection
+                Button { selection = option } label: {
+                    Text(option[keyPath: title])
+                        .font(SlickFont.size(12, weight: chosen ? .semibold : .medium))
+                        .foregroundStyle(chosen ? .white : theme.ink2)
+                        .padding(.horizontal, 10).frame(height: 26)
+                        .background(chosen ? theme.brandFill : .clear, in: RoundedRectangle(cornerRadius: 5))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(chosen ? .isSelected : [])
+            }
+        }
+        .padding(2)
+        .background(theme.surface2, in: RoundedRectangle(cornerRadius: 7))
+        .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(theme.line))
     }
 }
 

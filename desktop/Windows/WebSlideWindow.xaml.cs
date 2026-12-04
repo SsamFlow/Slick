@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Windows;
 using System.Windows.Interop;
 using Slick.Models;
@@ -11,9 +12,9 @@ public partial class WebSlideWindow : Window
     private bool _isReady;
     private string? _pendingUrl;
     private bool _allowInteraction;
-    private Window? _blackCover;
+    private BlackCoverWindow? _blackCover;
 
-    public bool IsBlackScreen => _blackCover?.IsVisible == true;
+    public bool IsBlackScreen => _blackCover?.IsCovering == true;
 
     public WebSlideWindow()
     {
@@ -61,50 +62,27 @@ public partial class WebSlideWindow : Window
             bounds.Width,
             bounds.Height,
             NativeMethods.SWP_NOZORDER | NativeMethods.SWP_NOACTIVATE | NativeMethods.SWP_SHOWWINDOW);
-        if (IsBlackScreen) PlaceBlackCover();
+        if (IsBlackScreen && ViewerBounds() is { } viewer) _blackCover!.Reposition(viewer);
     }
 
     private void SetBlackCover(bool show)
     {
         if (!show)
         {
-            _blackCover?.Hide();
+            _blackCover?.Uncover();
             return;
         }
-        if (_blackCover is null)
-        {
-            _blackCover = new Window
-            {
-                WindowStyle = WindowStyle.None,
-                ResizeMode = ResizeMode.NoResize,
-                ShowInTaskbar = false,
-                ShowActivated = false,
-                Topmost = true,
-                Focusable = false,
-                Background = System.Windows.Media.Brushes.Black,
-                Title = "Slick 블랙스크린"
-            };
-            _blackCover.SourceInitialized += (_, _) =>
-            {
-                IntPtr cover = new WindowInteropHelper(_blackCover).Handle;
-                long ex = NativeMethods.GetWindowLongPtr(cover, NativeMethods.GWL_EXSTYLE).ToInt64();
-                ex |= NativeMethods.WS_EX_TOOLWINDOW | NativeMethods.WS_EX_NOACTIVATE;
-                NativeMethods.SetWindowLongPtr(cover, NativeMethods.GWL_EXSTYLE, new IntPtr(ex));
-            };
-        }
-        _blackCover.Show();
-        PlaceBlackCover();
+        if (ViewerBounds() is not { } viewer) return;
+        _blackCover ??= new BlackCoverWindow();
+        _blackCover.Cover(viewer);
     }
 
-    private void PlaceBlackCover()
+    /// <summary>웹 슬라이드 창이 실제로 차지한 영역(덮개를 같은 자리에 맞추려고).</summary>
+    private System.Drawing.Rectangle? ViewerBounds()
     {
-        if (_blackCover is null) return;
         IntPtr viewer = new WindowInteropHelper(this).Handle;
-        IntPtr cover = new WindowInteropHelper(_blackCover).Handle;
-        if (viewer == IntPtr.Zero || cover == IntPtr.Zero) return;
-        if (!NativeMethods.GetWindowRect(viewer, out var rect)) return;
-        NativeMethods.SetWindowPos(cover, new IntPtr(-1), rect.Left, rect.Top, rect.Right - rect.Left, rect.Bottom - rect.Top,
-            NativeMethods.SWP_NOACTIVATE | NativeMethods.SWP_SHOWWINDOW);
+        if (viewer == IntPtr.Zero || !NativeMethods.GetWindowRect(viewer, out var rect)) return null;
+        return new System.Drawing.Rectangle(rect.Left, rect.Top, rect.Right - rect.Left, rect.Bottom - rect.Top);
     }
 
     protected override void OnClosed(EventArgs e)
@@ -216,26 +194,61 @@ public partial class WebSlideWindow : Window
         if (!_isReady || WebView.CoreWebView2 is null)
             return (false, "웹 슬라이드 준비 중");
 
-        string cmd = action switch
+        (string cmd, string key, int vk) = action switch
         {
-            SlideAction.Next => "next",
-            SlideAction.Prev => "prev",
-            SlideAction.FirstSlide => "first",
-            SlideAction.LastSlide => "last",
-            _ => ""
+            SlideAction.Next => ("next", "PageDown", 0x22),
+            SlideAction.Prev => ("prev", "PageUp", 0x21),
+            SlideAction.FirstSlide => ("first", "Home", 0x24),
+            SlideAction.LastSlide => ("last", "End", 0x23),
+            _ => ("", "", 0)
         };
         if (string.IsNullOrEmpty(cmd))
             return (false, "지원하지 않는 동작");
 
+        string label = action switch
+        {
+            SlideAction.Next => "웹 슬라이드 다음",
+            SlideAction.Prev => "웹 슬라이드 이전",
+            SlideAction.FirstSlide => "웹 슬라이드 처음",
+            SlideAction.LastSlide => "웹 슬라이드 마지막",
+            _ => "웹 슬라이드"
+        };
+
+        // 1) Reveal.js 발표는 지금처럼 API로 넘겨요.
+        try
+        {
+            string reveal = await WebView.CoreWebView2.ExecuteScriptAsync(RevealScript(cmd));
+            if (reveal == "\"reveal\"")
+                return (true, label);
+        }
+        catch
+        {
+            // 확인하지 못하면 진짜 키 입력으로 넘어가요.
+        }
+
+        // 2) 그 밖의 발표(Canva, 구글 슬라이드 등)는 DevTools 프로토콜로 진짜 키 입력(isTrusted)을 보내요.
+        //    OS 포커스가 필요 없어서 작업하던 창의 포커스를 건드리지 않아요. 키는 하나만 보내 두 번 넘어가지 않게 해요.
+        bool keyDownSent = false;
+        try
+        {
+            await DispatchCdpKeyAsync("rawKeyDown", key, vk);
+            keyDownSent = true;
+            await DispatchCdpKeyAsync("keyUp", key, vk);
+            return (true, label);
+        }
+        catch when (keyDownSent)
+        {
+            // 누름은 이미 갔으니 대체 방식을 또 보내면 두 번 넘어가요.
+            return (true, label);
+        }
+        catch
+        {
+            // DevTools 프로토콜을 못 쓰면 예전 방식(스크립트 키 이벤트)으로 대신해요.
+        }
+
         string script = $$"""
             (() => {
               const cmd = {{JsonSerializer.Serialize(cmd)}};
-              if (window.Reveal && typeof window.Reveal[cmd === 'next' ? 'next' : cmd === 'prev' ? 'prev' : 'slide'] === 'function') {
-                if (cmd === 'next') window.Reveal.next();
-                else if (cmd === 'prev') window.Reveal.prev();
-                else if (cmd === 'first') window.Reveal.slide(0);
-                return 'reveal';
-              }
               const keyMap = {
                 next: { key: 'ArrowRight', code: 'ArrowRight', keyCode: 39 },
                 prev: { key: 'ArrowLeft', code: 'ArrowLeft', keyCode: 37 },
@@ -257,19 +270,43 @@ public partial class WebSlideWindow : Window
         try
         {
             await WebView.CoreWebView2.ExecuteScriptAsync(script);
-            string label = action switch
-            {
-                SlideAction.Next => "웹 슬라이드 다음",
-                SlideAction.Prev => "웹 슬라이드 이전",
-                SlideAction.FirstSlide => "웹 슬라이드 처음",
-                SlideAction.LastSlide => "웹 슬라이드 마지막",
-                _ => "웹 슬라이드"
-            };
-            return (true, label);
+            return (true, $"{label} (대체 방식)");
         }
         catch (Exception ex)
         {
             return (false, $"웹 슬라이드 제어 실패: {ex.Message}");
         }
+    }
+
+    /// <summary>Reveal.js가 있으면 API로 넘기고 "reveal", 없으면 "none"을 돌려줘요.</summary>
+    private static string RevealScript(string cmd) => $$"""
+        (() => {
+          const R = window.Reveal;
+          if (!R || typeof R.next !== 'function' || typeof R.slide !== 'function') return 'none';
+          const cmd = {{JsonSerializer.Serialize(cmd)}};
+          if (cmd === 'next') R.next();
+          else if (cmd === 'prev') R.prev();
+          else if (cmd === 'first') R.slide(0);
+          else if (cmd === 'last') {
+            if (typeof R.getHorizontalSlides !== 'function') return 'none';
+            R.slide(Math.max(0, R.getHorizontalSlides().length - 1));
+          }
+          else return 'none';
+          return 'reveal';
+        })();
+        """;
+
+    /// <summary>CDP Input.dispatchKeyEvent로 키 하나를 보내요(rawKeyDown 또는 keyUp).</summary>
+    private Task<string> DispatchCdpKeyAsync(string type, string key, int vk)
+    {
+        var parameters = new JsonObject
+        {
+            ["type"] = type,
+            ["key"] = key,
+            ["code"] = key,
+            ["windowsVirtualKeyCode"] = vk,
+            ["nativeVirtualKeyCode"] = vk
+        };
+        return WebView.CoreWebView2.CallDevToolsProtocolMethodAsync("Input.dispatchKeyEvent", parameters.ToJsonString());
     }
 }

@@ -325,7 +325,9 @@ public partial class SettingsWindow : Window
         var relay = _coordinator?.RelayService;
         RelayConnectionState relayState = relay?.State ?? RelayConnectionState.Connected;
         int count = relay?.ConnectedRemotesCount ?? 1;
-        bool webMode = settings.TargetMode == TargetMode.WebSlide;
+        TargetMode mode = settings.TargetMode;
+        bool webMode = mode == TargetMode.WebSlide;
+        bool otherMode = mode == TargetMode.OtherApp;
         MonitorTarget target = MonitorService.Resolve(settings, _monitors);
         MonitorInfo? current = target.Monitor;
         string monitorText = current is null ? "모니터를 찾지 못했어요"
@@ -336,11 +338,28 @@ public partial class SettingsWindow : Window
         ActiveText.Text = settings.IsActive ? "켜져 있어요" : "일시정지했어요";
         ActiveHalo.Visibility = settings.IsActive ? Visibility.Visible : Visibility.Collapsed;
         ActiveDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, settings.IsActive ? "StatusDot" : "Ink3");
-        SummaryText.Text = $"{(webMode ? "웹 슬라이드" : "PowerPoint")} · {monitorText} · 휴대폰 {count}대 연결";
-        PowerPointMode.IsChecked = !webMode;
+        // 다른 프로그램 모드에서 잡힌 창. 렌더 모드에서는 창을 찾지 않고 예시 이름을 써요.
+        string? otherTarget = _coordinator is null ? "Edge · 수업 자료.pdf" : _coordinator.OtherAppTargetLabel;
+        string otherMissing = _coordinator?.OtherAppMissingText
+            ?? (current is null ? "발표 모니터를 찾지 못했어요" : $"모니터 {current.Number}에 띄운 창이 없어요");
+        string modeSummary = otherMode && otherTarget is not null
+            ? $"{TrayIconService.OtherAppLabel}({otherTarget})"
+            : TrayIconService.ModeLabel(mode);
+        SummaryText.Text = $"{modeSummary} · {monitorText} · 휴대폰 {count}대 연결";
+        PowerPointMode.IsChecked = mode == TargetMode.PowerPoint;
         WebMode.IsChecked = webMode;
+        OtherAppMode.IsChecked = otherMode;
+        OtherAppModeHint.Text = $"PDF·브라우저·Canva 발표 등 모니터 {current?.Number ?? 2}에 띄운 창";
         WebPanel.Visibility = webMode ? Visibility.Visible : Visibility.Collapsed;
-        PowerPointPanel.Visibility = webMode ? Visibility.Collapsed : Visibility.Visible;
+        PowerPointPanel.Visibility = mode == TargetMode.PowerPoint ? Visibility.Visible : Visibility.Collapsed;
+        OtherAppPanel.Visibility = otherMode ? Visibility.Visible : Visibility.Collapsed;
+        OtherAppTargetText.Text = otherTarget ?? otherMissing;
+        OtherAppTargetText.SetResourceReference(TextBlock.ForegroundProperty, otherTarget is null ? "Warn" : "Ink");
+        OtherAppTargetHint.Text = otherTarget is null
+            ? "발표 모니터에 PDF나 발표 화면을 띄우면 자동으로 잡아요"
+            : "발표 모니터에서 맨 위에 있는 창에 PageDown·PageUp 키를 보내요";
+        QuietSendMode.IsChecked = settings.OtherAppSendMethod == OtherAppSendMethod.Quiet;
+        SureSendMode.IsChecked = settings.OtherAppSendMethod == OtherAppSendMethod.Sure;
         MovePowerPointSwitch.IsChecked = settings.MovePowerPointShow;
         CloseWebButton.IsEnabled = _coordinator?.IsWebWindowOpen == true;
         OpenWebButton.Content = CloseWebButton.IsEnabled ? "창에 적용" : "창 열기";
@@ -390,9 +409,18 @@ public partial class SettingsWindow : Window
 
     private void OnModeChanged(object sender, RoutedEventArgs e)
     {
-        var mode = sender == PowerPointMode ? TargetMode.PowerPoint : TargetMode.WebSlide;
+        TargetMode mode = sender == PowerPointMode ? TargetMode.PowerPoint
+            : sender == WebMode ? TargetMode.WebSlide
+            : TargetMode.OtherApp;
         if (Settings.TargetMode != mode)
             SaveChange(settings => settings.TargetMode = mode);
+    }
+
+    private void OnSendMethodChanged(object sender, RoutedEventArgs e)
+    {
+        OtherAppSendMethod method = sender == SureSendMode ? OtherAppSendMethod.Sure : OtherAppSendMethod.Quiet;
+        if (Settings.OtherAppSendMethod != method)
+            SaveChange(settings => settings.OtherAppSendMethod = method);
     }
 
     private void OnToggleSetting(object sender, RoutedEventArgs e)

@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
 using System.Windows;
 using System.Windows.Threading;
@@ -14,6 +15,7 @@ public sealed class SlideCoordinator : IDisposable
     private readonly SettingsService _settingsService;
     private readonly PresenterInputService _inputService;
     private readonly PowerPointController _pptController;
+    private readonly OtherAppController _otherAppController = new();
     private readonly SsamFlowRelayService _relayService;
     private readonly TrayIconService _trayService;
     private readonly OsdWindow _osdWindow;
@@ -25,6 +27,10 @@ public sealed class SlideCoordinator : IDisposable
     private WebSlideWindow? _webSlideWindow;
     private SettingsWindow? _settingsWindow;
     private QrRemoteWindow? _qrWindow;
+    // 다른 프로그램 모드에서 발표 모니터를 덮는 검은 창.
+    private BlackCoverWindow? _otherAppCover;
+    // 다른 프로그램 모드에서 마지막으로 찾은 대상 창(2초마다 다시 찾아요).
+    private OtherAppWindow? _otherAppTarget;
     // 지금 쇼를 옮겨 둔 모니터. 같은 쇼에서 PowerPoint와 창 위치를 두고 다투지 않도록 한 번만 옮겨요.
     private string? _showPlacedOn;
 
@@ -159,6 +165,23 @@ public sealed class SlideCoordinator : IDisposable
             _showPlacedOn = null;
         }
 
+        if (previous.TargetMode != next.TargetMode && next.TargetMode != TargetMode.OtherApp)
+        {
+            // 다른 프로그램 모드를 떠나면 덮개를 걷고 대상 창도 잊어요.
+            _otherAppCover?.Uncover();
+            _otherAppTarget = null;
+        }
+        else if (previous.TargetMode != next.TargetMode && IsWebWindowOpen)
+        {
+            // 웹 슬라이드 창은 맨 위에 떠서 발표 모니터의 다른 프로그램을 가려요. 다른 프로그램 모드로 바꾸면 닫아요.
+            _webSlideWindow?.Close();
+            AddLog("다른 프로그램", "웹 슬라이드 창을 닫았어요(발표 모니터의 창을 가리지 않게)", true);
+        }
+        else if (monitorChanged && _otherAppCover is { IsCovering: true } cover && CurrentMonitorTarget().Monitor is { } covered)
+        {
+            cover.Reposition(covered.Bounds);
+        }
+
         if (_webSlideWindow is { } viewer)
         {
             if (previous.WebInteractionAllowed != next.WebInteractionAllowed)
@@ -210,11 +233,54 @@ public sealed class SlideCoordinator : IDisposable
             OpenOrUpdateWebSlideWindow();
 
         if (Settings.ShowOsd)
-            _osdWindow.ShowToast(mode == TargetMode.PowerPoint ? "PowerPoint로 제어해요" : "웹 슬라이드를 제어해요", "●");
+        {
+            _osdWindow.ShowToast(mode switch
+            {
+                TargetMode.PowerPoint => "PowerPoint로 제어해요",
+                TargetMode.WebSlide => "웹 슬라이드를 제어해요",
+                _ => "다른 프로그램을 제어해요"
+            }, "●");
+        }
     }
 
     public bool IsWebWindowOpen => _webSlideWindow is { IsVisible: true };
-    public bool IsPresenting => IsWebWindowOpen || _pptController.GetStatus().HasSlideShow;
+
+    /// <summary>발표 중이면 자동 업데이트를 미뤄요. 다른 프로그램 모드는 대상 창이 있거나 화면을 가리고 있으면 발표 중이에요.</summary>
+    public bool IsPresenting => IsWebWindowOpen ||
+        (Settings.TargetMode == TargetMode.OtherApp && (_otherAppTarget is not null || _otherAppCover?.IsCovering == true)) ||
+        _pptController.GetStatus().HasSlideShow;
+
+    /// <summary>다른 프로그램 모드에서 지금 잡힌 창 이름(없으면 null).</summary>
+    public string? OtherAppTargetLabel => _otherAppTarget?.Label;
+
+    /// <summary>대상 창이 없을 때 보여 줄 문구.</summary>
+    public string OtherAppMissingText => CurrentMonitorTarget() is { Missing: false, Monitor: { } monitor }
+        ? $"모니터 {monitor.Number}에 띄운 창이 없어요"
+        : "발표 모니터가 연결돼 있지 않아요";
+
+    /// <summary>
+    /// 발표 모니터에서 대상 창을 다시 찾아 기억해요. 이름이 바뀌었으면 true.
+    /// 저장한 발표 모니터가 빠져 있으면 찾지 않아요. 대신 쓰는 모니터는 작업 모니터일 수 있어서
+    /// 그 창에 키를 보내면 안 돼요(맥 앱과 같은 규칙).
+    /// </summary>
+    private bool RefreshOtherAppTarget(MonitorTarget monitors)
+    {
+        OtherAppWindow? found = null;
+        if (Settings.TargetMode == TargetMode.OtherApp && !monitors.Missing && monitors.Monitor is { } monitor)
+        {
+            try
+            {
+                found = _otherAppController.FindTarget(monitor.DeviceName);
+            }
+            catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException or MarshalDirectiveException)
+            {
+                found = null;
+            }
+        }
+        bool changed = _otherAppTarget?.Handle != found?.Handle || _otherAppTarget?.Label != found?.Label;
+        _otherAppTarget = found;
+        return changed;
+    }
 
     public void ToggleWebSlideWindow()
     {
@@ -321,8 +387,18 @@ public sealed class SlideCoordinator : IDisposable
     {
         MonitorService.Invalidate();
         _showPlacedOn = null;
-        if (IsWebWindowOpen && CurrentMonitorTarget().Monitor is { } monitor)
+        MonitorTarget target = CurrentMonitorTarget();
+        MonitorInfo? monitor = target.Monitor;
+        if (IsWebWindowOpen && monitor is not null)
             _webSlideWindow!.PositionOnMonitor(monitor.Bounds);
+        if (_otherAppCover is { IsCovering: true } cover)
+        {
+            // 발표 모니터가 빠지면 대신 쓰는 모니터(작업 모니터일 수 있음)를 가리지 않게 걷어요.
+            if (target.Missing || monitor is null)
+                cover.Uncover();
+            else
+                cover.Reposition(monitor.Bounds);
+        }
         RefreshTrayAndRelayStatus(publishRelay: false);
         StateUpdated?.Invoke();
     }
@@ -442,13 +518,21 @@ public sealed class SlideCoordinator : IDisposable
 
     private async Task ExecuteSlideActionAsync(SlideAction action, string source)
     {
-        IntPtr prevForeground = Settings.FocusGuard ? NativeMethods.GetForegroundWindow() : IntPtr.Zero;
+        TargetMode mode = Settings.TargetMode;
+        // 다른 프로그램 모드는 «조용히»면 포커스를 옮기지 않고, «확실하게»면 컨트롤러가 직접 되돌려요.
+        // 여기서도 되돌리면 빠르게 두 번 누를 때 두 번째 호출이 대상 창을 «원래 창»으로 기억해 그쪽으로 돌아갈 수 있어요.
+        bool guardFocus = Settings.FocusGuard && mode != TargetMode.OtherApp;
+        IntPtr prevForeground = guardFocus ? NativeMethods.GetForegroundWindow() : IntPtr.Zero;
         (bool ok, string detail) result;
 
-        bool isPowerPoint = Settings.TargetMode == TargetMode.PowerPoint;
+        bool isPowerPoint = mode == TargetMode.PowerPoint;
         if (isPowerPoint)
         {
             result = _pptController.Execute(action);
+        }
+        else if (mode == TargetMode.OtherApp)
+        {
+            result = await ExecuteOtherAppActionAsync(action);
         }
         else
         {
@@ -462,7 +546,7 @@ public sealed class SlideCoordinator : IDisposable
             }
         }
 
-        if (Settings.FocusGuard && prevForeground != IntPtr.Zero)
+        if (guardFocus && prevForeground != IntPtr.Zero)
         {
             IntPtr afterForeground = NativeMethods.GetForegroundWindow();
             if (afterForeground != prevForeground)
@@ -475,6 +559,50 @@ public sealed class SlideCoordinator : IDisposable
             _osdWindow.ShowAction(action, isPowerPoint ? powerPoint : null, result.detail);
     }
 
+    /// <summary>
+    /// 다른 프로그램 모드: 화면 가리기는 대상과 상관없이 발표 모니터 전체를 검은 창으로 덮고,
+    /// 넘기기는 발표 모니터 맨 위 창에 PageDown/PageUp/Home/End를 보내요.
+    /// </summary>
+    private async Task<(bool ok, string detail)> ExecuteOtherAppActionAsync(SlideAction action)
+    {
+        MonitorTarget monitors = CurrentMonitorTarget();
+        if (action == SlideAction.BlackScreen)
+        {
+            _otherAppCover ??= new BlackCoverWindow();
+            if (_otherAppCover.IsCovering)
+            {
+                _otherAppCover.Uncover();
+                return (true, "다른 프로그램 화면 복귀");
+            }
+            // 대신 쓰는 모니터(작업 모니터일 수 있음)는 가리지 않아요.
+            if (monitors.Missing || monitors.Monitor is not { } monitor)
+                return (false, "발표 모니터가 연결돼 있지 않아요");
+            _otherAppCover.Cover(monitor.Bounds);
+            return (true, $"모니터 {monitor.Number} 블랙스크린");
+        }
+
+        // 2초 사이에 창이 바뀌었을 수 있어 누를 때마다 다시 찾아요.
+        if (RefreshOtherAppTarget(monitors))
+            _dispatcher.InvokeAsync(() => StateUpdated?.Invoke());
+        if (_otherAppTarget is not { } target)
+            return (false, OtherAppMissingText);
+
+        string actionLabel = action switch
+        {
+            SlideAction.Next => "다음",
+            SlideAction.Prev => "이전",
+            SlideAction.FirstSlide => "처음",
+            SlideAction.LastSlide => "마지막",
+            _ => SettingsWindow.FormatActionLabel(action)
+        };
+        OtherAppSendMethod method = Settings.OtherAppSendMethod;
+        var (sent, error) = await _otherAppController.SendAsync(target, action, method);
+        string how = method == OtherAppSendMethod.Sure ? "확실하게" : "조용히";
+        return sent
+            ? (true, $"{actionLabel}({OtherAppController.KeyName(action)}) → {target.Label} · {how}")
+            : (false, $"{target.Label}: {error}");
+    }
+
     private void AddLog(string source, string detail, bool ok)
     {
         Logs.Insert(0, new InputLogEntry(DateTime.Now, source, detail, ok));
@@ -485,32 +613,53 @@ public sealed class SlideCoordinator : IDisposable
     private PowerPointStatus RefreshTrayAndRelayStatus(bool publishRelay)
     {
         PowerPointStatus ppt = _pptController.GetStatus();
-        bool targetReady = Settings.TargetMode == TargetMode.PowerPoint
-            ? ppt.HasSlideShow
-            : IsWebWindowOpen;
+        MonitorTarget monitors = CurrentMonitorTarget();
+        TargetMode mode = Settings.TargetMode;
+        if (RefreshOtherAppTarget(monitors))
+        {
+            // 잡힌 창이 바뀌면 설정 창 문구를 새로 고쳐요(이 함수 안에서 바로 부르지 않게 미뤄요).
+            _dispatcher.InvokeAsync(() => StateUpdated?.Invoke());
+        }
+
+        bool targetReady = mode switch
+        {
+            TargetMode.PowerPoint => ppt.HasSlideShow,
+            TargetMode.WebSlide => IsWebWindowOpen,
+            _ => _otherAppTarget is not null
+        };
 
         TrayVisualState visual = !Settings.IsActive
             ? TrayVisualState.Paused
             : targetReady ? TrayVisualState.Active : TrayVisualState.Warning;
 
-        MonitorTarget monitors = CurrentMonitorTarget();
         PlacePowerPointShow(ppt, monitors);
-        _trayService.UpdateState(visual, Settings.TargetMode, monitors.Monitor?.Index ?? 0, IsWebWindowOpen, monitors.Missing);
+        _trayService.UpdateState(visual, mode, monitors.Monitor?.Index ?? 0, IsWebWindowOpen, monitors.Missing);
 
         if (publishRelay && _relayService.State == RelayConnectionState.Connected)
         {
-            string slideLabel = Settings.TargetMode == TargetMode.PowerPoint
-                ? (ppt.HasSlideShow ? $"{ppt.CurrentSlide} / {ppt.TotalSlides}" : "대기 중")
-                : (IsWebWindowOpen ? "웹 슬라이드 실행 중" : "창 닫힘");
+            string slideLabel = mode switch
+            {
+                TargetMode.PowerPoint => ppt.HasSlideShow ? $"{ppt.CurrentSlide} / {ppt.TotalSlides}" : "대기 중",
+                TargetMode.WebSlide => IsWebWindowOpen ? "웹 슬라이드 실행 중" : "창 닫힘",
+                _ => _otherAppTarget?.Label ?? OtherAppMissingText
+            };
 
-            bool isBlack = Settings.TargetMode == TargetMode.PowerPoint
-                ? ppt.IsBlackScreen
-                : (_webSlideWindow?.IsBlackScreen ?? false);
+            bool isBlack = mode switch
+            {
+                TargetMode.PowerPoint => ppt.IsBlackScreen,
+                TargetMode.WebSlide => _webSlideWindow?.IsBlackScreen ?? false,
+                _ => _otherAppCover?.IsCovering ?? false
+            };
 
             var status = new JsonObject
             {
                 ["active"] = Settings.IsActive,
-                ["mode"] = Settings.TargetMode == TargetMode.PowerPoint ? "powerpoint" : "webslide",
+                ["mode"] = mode switch
+                {
+                    TargetMode.PowerPoint => "powerpoint",
+                    TargetMode.WebSlide => "webslide",
+                    _ => "other" // 맥 앱과 같은 값
+                },
                 ["targetReady"] = targetReady,
                 ["slide"] = slideLabel,
                 ["isBlack"] = isBlack
@@ -528,6 +677,7 @@ public sealed class SlideCoordinator : IDisposable
         SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
         Updates.Dispose();
         _webSlideWindow?.Close();
+        _otherAppCover?.Close();
         _settingsWindow?.Close();
         _qrWindow?.Close();
         _osdWindow.Close();

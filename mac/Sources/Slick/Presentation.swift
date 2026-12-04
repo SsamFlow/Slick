@@ -222,12 +222,39 @@ final class WebPresentation: NSObject, WKNavigationDelegate, WKUIDelegate {
             cover.isHidden.toggle()
         } else {
             guard loaded else { throw PresentationError(message: detail) }
-            let result = try await web.evaluateJavaScript(Self.navigationScript(action)) as? String
-            if result == "unavailable" {
-                throw PresentationError(message: "발표 화면을 연 뒤 다시 시도해 주세요")
+            // 1) Reveal.js는 API로 넘겨요. 2) 그 밖에는 진짜 키 이벤트를 웹뷰에 보내요(Canva 등은 스크립트로 만든 키를 무시해요).
+            // 3) 진짜 키를 보낼 수 없을 때만 예전 스크립트 키로 대신해요. 한 번 넘길 때 한 길만 써요.
+            let reveal = try? await web.evaluateJavaScript(Self.revealScript(action)) as? String
+            if reveal != "reveal", !sendNativeKey(action) {
+                let result = try await web.evaluateJavaScript(Self.navigationScript(action)) as? String
+                if result == "unavailable" {
+                    throw PresentationError(message: "발표 화면을 연 뒤 다시 시도해 주세요")
+                }
             }
         }
         return status
+    }
+
+    /// 웹뷰를 패널의 첫 응답자로 두고 PageDown 등 키를 패널에 바로 보내요. 패널을 키 창으로 만들지 않아서
+    /// 앱이 앞으로 나오거나 작업 창의 포커스를 뺏지 않아요. 보낼 수 없으면 false.
+    private func sendNativeKey(_ action: SlideAction) -> Bool {
+        let keys: [SlideAction: (code: Int, character: Int)] = [
+            .next: (kVK_PageDown, NSPageDownFunctionKey), .prev: (kVK_PageUp, NSPageUpFunctionKey),
+            .first: (kVK_Home, NSHomeFunctionKey), .last: (kVK_End, NSEndFunctionKey)
+        ]
+        guard panel.isVisible, let key = keys[action],
+              let scalar = UnicodeScalar(key.character) else { return false }
+        if panel.firstResponder !== web, !panel.makeFirstResponder(web) { return false }
+        let characters = String(Character(scalar))
+        let events = [NSEvent.EventType.keyDown, .keyUp].compactMap { type in
+            NSEvent.keyEvent(with: type, location: .zero, modifierFlags: [.function],
+                             timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber,
+                             context: nil, characters: characters, charactersIgnoringModifiers: characters,
+                             isARepeat: false, keyCode: UInt16(key.code))
+        }
+        guard events.count == 2 else { return false }
+        events.forEach { panel.sendEvent($0) }
+        return true
     }
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
@@ -308,6 +335,29 @@ final class WebPresentation: NSObject, WKNavigationDelegate, WKUIDelegate {
         return nil
     }
 
+    /// Reveal.js 발표면 API로 넘기고 'reveal'을 돌려줘요. 아니면 아무것도 하지 않고 'none'.
+    private static func revealScript(_ action: SlideAction) -> String {
+        """
+        (() => {
+          const action = "\(action.rawValue)";
+          const reveal = window.Reveal;
+          if (!reveal?.isReady?.()) return 'none';
+          if (action === 'next') reveal.next();
+          if (action === 'prev') reveal.prev();
+          if (action === 'first') reveal.slide(0);
+          if (action === 'last') {
+            const last = reveal.getSlides().at(-1);
+            if (last) {
+              const index = reveal.getIndices(last);
+              reveal.slide(index.h, index.v);
+            }
+          }
+          return 'reveal';
+        })()
+        """
+    }
+
+    /// 진짜 키를 보낼 수 없을 때만 쓰는 예전 방식(스크립트로 만든 키라 무시하는 사이트가 있어요).
     private static func navigationScript(_ action: SlideAction) -> String {
         """
         (() => {

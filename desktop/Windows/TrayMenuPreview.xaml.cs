@@ -15,6 +15,7 @@ public partial class TrayMenuPreview : UserControl
         HotkeyText.Text = TrayIconService.HotkeyLabel;
         PowerPointText.Text = TrayIconService.PowerPointLabel;
         WebText.Text = TrayIconService.WebLabel;
+        OtherAppText.Text = TrayIconService.OtherAppLabel;
         MonitorMenuText.Text = TrayIconService.MonitorMenuLabel;
         MonitorSummaryText.Text = "모니터 2";
         RemoteText.Text = TrayIconService.RemoteLabel;

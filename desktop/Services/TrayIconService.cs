@@ -23,6 +23,14 @@ public sealed class TrayIconService : IDisposable
     internal const string PauseLabel = "일시정지";
     internal const string PowerPointLabel = "PowerPoint";
     internal const string WebLabel = "웹 슬라이드";
+    internal const string OtherAppLabel = "다른 프로그램";
+
+    internal static string ModeLabel(TargetMode mode) => mode switch
+    {
+        TargetMode.PowerPoint => PowerPointLabel,
+        TargetMode.WebSlide => WebLabel,
+        _ => OtherAppLabel
+    };
     internal const string RemoteLabel = "휴대폰 리모컨…";
     internal const string SettingsLabel = "설정…";
     internal const string CheckUpdateLabel = "업데이트 확인";
@@ -48,6 +56,7 @@ public sealed class TrayIconService : IDisposable
     private readonly ToolStripMenuItem _toggleItem;
     private readonly ToolStripMenuItem _pptModeItem;
     private readonly ToolStripMenuItem _webModeItem;
+    private readonly ToolStripMenuItem _otherModeItem;
     private readonly ToolStripMenuItem _toggleWebWindowItem;
     private readonly ToolStripMenuItem _installUpdateItem;
     private readonly ToolStripMenuItem _monitorItem;
@@ -76,6 +85,7 @@ public sealed class TrayIconService : IDisposable
         _toggleItem = new ToolStripMenuItem(PauseLabel, null, (_, _) => ToggleActiveRequested?.Invoke());
         _pptModeItem = new ToolStripMenuItem(PowerPointLabel, null, (_, _) => TargetModeRequested?.Invoke(TargetMode.PowerPoint));
         _webModeItem = new ToolStripMenuItem(WebLabel, null, (_, _) => TargetModeRequested?.Invoke(TargetMode.WebSlide));
+        _otherModeItem = new ToolStripMenuItem(OtherAppLabel, null, (_, _) => TargetModeRequested?.Invoke(TargetMode.OtherApp));
         _toggleWebWindowItem = new ToolStripMenuItem("웹 슬라이드 창 열기", null, (_, _) => ToggleWebWindowRequested?.Invoke());
         var qrItem = new ToolStripMenuItem(RemoteLabel, null, (_, _) => OpenQrRequested?.Invoke());
         var settingsItem = new ToolStripMenuItem(SettingsLabel, null, (_, _) => OpenSettingsRequested?.Invoke());
@@ -98,6 +108,7 @@ public sealed class TrayIconService : IDisposable
             new ToolStripSeparator(),
             _pptModeItem,
             _webModeItem,
+            _otherModeItem,
             _toggleWebWindowItem,
             _monitorItem,
             new ToolStripSeparator(),
@@ -150,7 +161,7 @@ public sealed class TrayIconService : IDisposable
         state == TrayVisualState.Paused ? "Slick 일시정지" : "Slick 켜짐";
 
     internal static string StatusSummary(TargetMode mode, int monitorIndex, bool monitorMissing = false) =>
-        $"{(mode == TargetMode.PowerPoint ? PowerPointLabel : WebLabel)} · " +
+        $"{ModeLabel(mode)} · " +
         (monitorMissing ? $"발표 모니터 {MissingMonitorHint}" : $"모니터 {monitorIndex + 1}");
 
     private void BuildMonitorMenu()
@@ -222,6 +233,7 @@ public sealed class TrayIconService : IDisposable
         _toggleItem.AccessibleDescription = HotkeyLabel;
         _pptModeItem.Checked = mode == TargetMode.PowerPoint;
         _webModeItem.Checked = mode == TargetMode.WebSlide;
+        _otherModeItem.Checked = mode == TargetMode.OtherApp;
         _toggleWebWindowItem.Available = mode == TargetMode.WebSlide || isWebWindowOpen;
         _toggleWebWindowItem.Text = isWebWindowOpen ? "웹 슬라이드 창 닫기" : "웹 슬라이드 창 열기";
         _monitorSummary = monitorMissing ? MissingMonitorHint : $"모니터 {monitorIndex + 1}";
@@ -374,7 +386,7 @@ public sealed class TrayIconService : IDisposable
             }
 
             bool monitorRow = item.OwnerItem == owner._monitorItem && item.Text != IdentifyLabel;
-            if (item == owner._pptModeItem || item == owner._webModeItem || monitorRow)
+            if (item == owner._pptModeItem || item == owner._webModeItem || item == owner._otherModeItem || monitorRow)
             {
                 int mark = Scale(18);
                 if (item.Checked)

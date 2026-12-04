@@ -137,7 +137,7 @@ final class SlickDelegate: NSObject, NSApplicationDelegate {
         }
         image.accessibilityDescription = model.trayTitle
         button.image = image
-        button.toolTip = model.trayTitle + " · " + model.settings.target.title
+        button.toolTip = model.trayTitle + " · " + model.targetSummary
         button.setAccessibilityLabel(model.trayTitle)
     }
 

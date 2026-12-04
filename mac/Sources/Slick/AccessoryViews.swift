@@ -162,8 +162,9 @@ struct TrayView: View {
                 StatusDot(active: model.settings.active, error: model.hasError)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(model.trayTitle).font(SlickFont.size(14, weight: .bold))
-                    Text(model.settings.target.title + " · " + model.monitorLabel)
+                    Text(model.targetSummary + " · " + model.monitorLabel)
                         .font(SlickFont.size(12)).foregroundStyle(t.ink3)
+                        .lineLimit(1).truncationMode(.middle)
                 }
                 Spacer()
             }.padding(10)

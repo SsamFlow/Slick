@@ -61,7 +61,7 @@ function applyRoomStatus(status) {
     slideInfo.textContent = hostOnline ? 'PC 연결됨' : 'PC 연결 대기';
     return;
   }
-  const modeLabel = status.mode === 'webslide' ? '웹 슬라이드' : 'PowerPoint';
+  const modeLabel = { webslide: '웹 슬라이드', other: '다른 프로그램', keynote: 'Keynote' }[status.mode] || 'PowerPoint';
   const activeLabel = status.active === false ? '일시정지' : '활성';
   const slideLabel = status.slide ? ` · ${status.slide}` : '';
   slideInfo.textContent = `${modeLabel} (${activeLabel})${slideLabel}`;

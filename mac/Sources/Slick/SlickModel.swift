@@ -33,8 +33,10 @@ final class SlickModel: ObservableObject {
     private var saveNoteTask: Task<Void, Never>?
     private var listeningTask: Task<Void, Never>?
     private var automationError: String?
-    private var webCommandTask: Task<Void, Never>?
-    private var pendingWebCommands: [(SlideAction, String)] = []
+    /// 웹 슬라이드·다른 프로그램 명령은 순서대로 하나씩 처리해요(확실하게 보내기는 잠깐 기다려요).
+    private var commandTask: Task<Void, Never>?
+    private var pendingCommands: [(action: SlideAction, source: String, target: Target)] = []
+    private var commandGeneration = 0
     private var updaterChange: AnyCancellable?
 
     var onShowQR: () -> Void = {}
@@ -143,6 +145,11 @@ final class SlickModel: ObservableObject {
         if !settings.active { return "Slick 일시정지" }
         return hasError ? "Slick 확인 필요" : "Slick 켜짐"
     }
+    /// 상태 요약·메뉴 막대에 쓰는 대상 이름. 다른 프로그램은 잡힌 창(«Chrome · 문서.pdf»)을 보여 줘요.
+    var targetSummary: String {
+        if settings.target == .other, let name = slide.name { return name }
+        return settings.target.title
+    }
     var connectionLabel: String {
         guard relayState == .connected else { return relayState.label }
         return remoteCount == 0 ? "휴대폰 연결을 기다려요" : "휴대폰 \(remoteCount)대 연결됨"
@@ -204,9 +211,11 @@ final class SlickModel: ObservableObject {
         updater.check(manual: true)
     }
 
-    /// PowerPoint·Keynote 슬라이드 쇼가 재생 중이거나 웹 발표 창이 열려 있으면 발표 중으로 봐요.
+    /// PowerPoint·Keynote 슬라이드 쇼가 재생 중이거나, 웹 발표 창이 열려 있거나,
+    /// 다른 프로그램 모드에서 발표 모니터에 넘길 창이 있으면 발표 중으로 봐요.
     var isPresenting: Bool {
         if webOpen { return true }
+        if settings.target == .other, otherWindow != nil { return true }
         if settings.target != .webslide, slide.ready { return true }
         return [Target.powerpoint, .keynote].contains { target in
             (try? office.status(for: target).ready) == true
@@ -221,8 +230,10 @@ final class SlickModel: ObservableObject {
         if previous.target != updated.target {
             automationError = nil
             blackPanel.orderOut(nil)
-            webCommandTask?.cancel()
-            pendingWebCommands.removeAll()
+            commandTask?.cancel()
+            commandTask = nil
+            commandGeneration += 1
+            pendingCommands.removeAll()
             if updated.target == .webslide { showWeb() } else { hideWeb() }
         } else if webOpen && (previous.monitorID != updated.monitorID || previous.webURL != updated.webURL) {
             showWeb()
@@ -325,9 +336,29 @@ final class SlickModel: ObservableObject {
             if screen == nil { hideWeb() } else { showWeb() }
         }
         if blackPanel.isVisible {
-            if let screen { blackPanel.setFrame(screen.frame, display: true) } else { blackPanel.orderOut(nil) }
+            // 다른 프로그램 모드는 대신 쓰는 모니터(작업 모니터일 수 있어요)를 가리지 않아요.
+            if let screen, !(settings.target == .other && monitorMissing) {
+                blackPanel.setFrame(screen.frame, display: true)
+            } else {
+                blackPanel.orderOut(nil)
+            }
         }
         refresh()
+    }
+
+    /// «다른 프로그램» 모드에서 넘길 창. 저장한 발표 모니터가 빠져 있으면 대신 쓰는 모니터의 작업 창에
+    /// 키를 보내지 않도록 찾지 않아요.
+    var otherWindow: OtherWindow? {
+        guard !sample else { return nil }
+        guard !monitorMissing, let id = monitor?.id else { return nil }
+        return OtherProgram.find(on: id)
+    }
+
+    private func otherStatus(_ window: OtherWindow?) -> SlideStatus {
+        let black = blackPanel.isVisible
+        if monitorMissing { return SlideStatus(black: black, detail: "발표 모니터가 연결돼 있지 않아요") }
+        guard let window else { return SlideStatus(black: black, detail: "발표 모니터에 넘길 창을 띄워 주세요") }
+        return SlideStatus(ready: true, black: black, name: window.label, detail: "넘길 창 · " + window.label)
     }
 
     func renewQR() {
@@ -352,6 +383,8 @@ final class SlickModel: ObservableObject {
         switch settings.target {
         case .webslide:
             slide = webOpen ? web.status : SlideStatus(detail: "웹 발표 창을 열어 주세요")
+        case .other:
+            slide = otherStatus(otherWindow)
         case .powerpoint, .keynote:
             do {
                 slide = try office.status(for: settings.target)
@@ -369,7 +402,7 @@ final class SlickModel: ObservableObject {
     }
 
     func requestAutomation() {
-        guard settings.target != .webslide else { return }
+        guard settings.target.usesAutomation else { return }
         do {
             slide = try office.requestPermission(for: settings.target)
             automationError = nil
@@ -396,8 +429,8 @@ final class SlickModel: ObservableObject {
             log(source, "일시정지 상태예요", false)
             return
         }
-        if settings.target == .webslide {
-            queueWeb(action, source: source)
+        if settings.target == .webslide || settings.target == .other {
+            queueCommand(action, source: source)
             return
         }
         do {
@@ -406,7 +439,7 @@ final class SlickModel: ObservableObject {
             automationError = nil
             guard slide.ready else { throw PresentationError(message: slide.detail) }
             if settings.target == .keynote {
-                if keynoteBlack { try toggleKeynoteCover() }
+                if keynoteBlack { try toggleCover() }
                 slide.black = blackPanel.isVisible
             }
             didExecute(action, source: source)
@@ -417,21 +450,28 @@ final class SlickModel: ObservableObject {
         }
     }
 
-    private func queueWeb(_ action: SlideAction, source: String) {
-        pendingWebCommands.append((action, source))
-        guard webCommandTask == nil else { return }
-        webCommandTask = Task { [weak self] in
+    private func queueCommand(_ action: SlideAction, source: String) {
+        pendingCommands.append((action, source, settings.target))
+        guard commandTask == nil else { return }
+        let generation = commandGeneration
+        commandTask = Task { [weak self] in
             guard let self else { return }
-            defer { self.webCommandTask = nil }
-            while !self.pendingWebCommands.isEmpty {
-                guard !Task.isCancelled, self.settings.target == .webslide, self.settings.active else {
-                    self.pendingWebCommands.removeAll()
+            defer { if self.commandGeneration == generation { self.commandTask = nil } }
+            while !self.pendingCommands.isEmpty {
+                guard !Task.isCancelled, self.commandGeneration == generation, self.settings.active else {
+                    if self.commandGeneration == generation { self.pendingCommands.removeAll() }
                     return
                 }
-                let (action, source) = self.pendingWebCommands.removeFirst()
+                let (action, source, target) = self.pendingCommands.removeFirst()
+                guard target == self.settings.target else { continue }
                 do {
-                    let result = try await self.web.execute(action)
-                    guard !Task.isCancelled, self.settings.target == .webslide else { return }
+                    let result: SlideStatus
+                    switch target {
+                    case .webslide: result = try await self.web.execute(action)
+                    case .other: result = try await self.executeOther(action)
+                    case .powerpoint, .keynote: continue
+                    }
+                    guard !Task.isCancelled, self.settings.target == target else { return }
                     self.slide = result
                     self.didExecute(action, source: source)
                 } catch {
@@ -441,7 +481,31 @@ final class SlickModel: ObservableObject {
         }
     }
 
-    private func toggleKeynoteCover() throws {
+    /// 다른 프로그램: 발표 모니터 맨 앞 창에 PageDown·PageUp·Home·End를 보내고, 화면 가리기는 Slick 덮개로 해요.
+    private func executeOther(_ action: SlideAction) async throws -> SlideStatus {
+        if action == .black {
+            if !blackPanel.isVisible, monitorMissing {
+                throw PresentationError(message: "발표 모니터가 연결돼 있지 않아요")
+            }
+            try toggleCover()
+            return otherStatus(otherWindow)
+        }
+        if monitorMissing { throw PresentationError(message: "발표 모니터가 연결돼 있지 않아요") }
+        guard let window = otherWindow else { throw PresentationError(message: "발표 모니터에 넘길 창이 없어요") }
+        guard let key = OtherProgram.keyCode(for: action) else { return otherStatus(window) }
+        guard OtherProgram.canPost else {
+            onShowPermissions()
+            throw PresentationError(message: "손쉬운 사용 권한이 있어야 다른 프로그램에 키를 보낼 수 있어요")
+        }
+        switch settings.otherSendMode {
+        case .quiet: try OtherProgram.sendQuietly(key, to: window)
+        case .reliable: try await OtherProgram.sendReliably(key, to: window)
+        }
+        return otherStatus(window)
+    }
+
+    /// 발표 모니터 전체를 Slick 검은 덮개로 가렸다 걷어요(Keynote·다른 프로그램).
+    private func toggleCover() throws {
         if blackPanel.isVisible {
             blackPanel.orderOut(nil)
         } else {
@@ -455,7 +519,11 @@ final class SlickModel: ObservableObject {
 
     private func didExecute(_ action: SlideAction, source: String) {
         let label = action == .black && !slide.black ? "화면 가리기 해제" : action.label
-        log(source, label, true)
+        if settings.target == .other, action != .black, let name = slide.name {
+            log(source, label + " · " + name, true)
+        } else {
+            log(source, label, true)
+        }
         if settings.showOSD {
             osd.show(action: action, label: action == .black ? label : action.shortLabel,
                      page: slide.page, on: workScreen)
