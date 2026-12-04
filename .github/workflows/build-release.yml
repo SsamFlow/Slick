@@ -270,7 +270,7 @@ jobs:
           openssl dgst -sha256 -sign "$key_dir/key.pem" -out SHA256SUMS.txt.sig SHA256SUMS.txt
           openssl dgst -sha256 -verify "$key_dir/public.pem" -signature SHA256SUMS.txt.sig SHA256SUMS.txt
           # 앱이 아는 공개 키로도 확인해요(비밀 값을 다른 키로 바꿔 버리면 여기서 멈춰요).
-          printf '%%s' "$SLICK_UPDATE_PUBLIC_KEY" | base64 -d > "$key_dir/expected.der"
+          printf '%s' "$SLICK_UPDATE_PUBLIC_KEY" | base64 -d > "$key_dir/expected.der"
           openssl pkey -pubin -inform DER -in "$key_dir/expected.der" -out "$key_dir/expected.pem"
           openssl dgst -sha256 -verify "$key_dir/expected.pem" -signature SHA256SUMS.txt.sig SHA256SUMS.txt
 
