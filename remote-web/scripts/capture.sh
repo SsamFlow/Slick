@@ -4,22 +4,25 @@
 #       cd remote-web && sh scripts/capture.sh og         → public/og.png 만
 #       cd remote-web && sh scripts/capture.sh features [os-탭] [debug]  → 기능 탭 단계별 강조 위치(맥·Windows, 1440·390)와 설치 안내 창
 #       cd remote-web && sh scripts/capture.sh install    → 설치 안내 창만
+# CAPTURE_BASE를 지정하면 실행 중인 서버를 써요. preview라면 dist/scripts/에 촬영용 HTML을 복사해 둬요.
 # 결과: .shots/landing-1440.png, -768.png, -390.png, -1440-dark.png, remote-390.png, public/og.png
 #       features: .shots/feat-<폭>-<os>-<탭>-<단계>.png, .shots/install-<폭>-<windows|portable|mac>[-bottom|-btn].png
 set -eu
 cd "$(dirname "$0")/.."
 CHROME="${CHROME:-/Applications/Google Chrome.app/Contents/MacOS/Google Chrome}"
 PORT=5199
-BASE="http://localhost:$PORT"
+BASE="${CAPTURE_BASE:-http://localhost:$PORT}"
 mkdir -p .shots
 
-npx vite --port "$PORT" --strictPort >/dev/null 2>&1 &
-SERVER=$!
-trap 'kill "$SERVER" 2>/dev/null || true' EXIT
+if [ -z "${CAPTURE_BASE:-}" ]; then
+  npx vite --port "$PORT" --strictPort >/dev/null 2>&1 &
+  SERVER=$!
+  trap 'kill "$SERVER" 2>/dev/null || true' EXIT
+fi
 i=0
 until curl -s -o /dev/null "$BASE/"; do
   i=$((i + 1))
-  [ "$i" -gt 50 ] && { echo "개발 서버가 뜨지 않았어요"; exit 1; }
+  [ "$i" -gt 50 ] && { echo "촬영할 서버에 연결할 수 없어요: $BASE"; exit 1; }
   sleep 0.2
 done
 
@@ -53,8 +56,8 @@ if [ "${1:-}" = "features" ]; then
   ONLY="${2:-}"
   Q=""; [ "${3:-}" = debug ] && Q="&debug"
   # 단계 수는 features.js 에서 그 OS의 mark가 있는 단계 수와 같아야 해요.
-  MAC="focus:2 apps:3 other:1 keys:2 phone:2 monitor:2 update:2"
-  WIN="focus:1 apps:2 other:1 keys:2 phone:2 monitor:2 update:2"
+  MAC="focus:2 apps:2 other:3 keys:2 phone:2 monitor:2 update:2"
+  WIN="focus:1 apps:1 other:2 keys:2 phone:2 monitor:2 update:2"
   for W in 1440 390; do
     [ "$W" = 1440 ] && H=900 || H=844
     for OS in mac windows; do
@@ -62,7 +65,6 @@ if [ "${1:-}" = "features" ]; then
       for item in $LIST; do
         TAB=${item%%:*}; N=${item##*:}
         [ -n "$ONLY" ] && [ "$ONLY" != "$OS-$TAB" ] && continue
-        [ "$W" = 390 ] && N=1
         s=0
         while [ "$s" -lt "$N" ]; do
           # check.html 이 s단계에서 멈추니 가상 시간은 넉넉히 줘요.

@@ -6,7 +6,7 @@
 
 **모니터 1에서 일하면서 모니터 2 발표 슬라이드를 넘겨요**
 
-쓰던 창의 포커스를 빼앗지 않고 프리젠터나 휴대폰으로 PowerPoint·Keynote·PDF·웹 발표를 넘기는 Windows·맥 도구예요.
+프리젠터나 휴대폰으로 PowerPoint·Keynote·PDF·Canva·구글 슬라이드를 넘기는 Windows·맥 도구예요.
 
 [![최신 버전](https://img.shields.io/github/v/release/SsamFlow/Slick?label=%EC%B5%9C%EC%8B%A0%20%EB%B2%84%EC%A0%84&color=3f55de)](https://github.com/SsamFlow/Slick/releases/latest)
 [![라이선스](https://img.shields.io/badge/%EB%9D%BC%EC%9D%B4%EC%84%A0%EC%8A%A4-MIT-0891a5)](LICENSE)
@@ -26,11 +26,11 @@
 
 | | |
 |---|---|
-| **포커스는 그대로** | 모니터 1에서 글을 쓰거나 검색하던 창을 빼앗지 않고 모니터 2 슬라이드만 넘겨요. 넘길 때 작업 화면 구석에 작은 알림이 떠요. |
-| **PowerPoint · Keynote · 웹 슬라이드** | PowerPoint 슬라이드 쇼(Windows·맥), Keynote(맥)를 넘기고, 구글 슬라이드·Canva 같은 웹 발표는 Slick 창에 띄워 넘겨요. |
-| **다른 프로그램** | 발표 모니터에 띄운 PDF, 브라우저의 Canva·구글 슬라이드 발표 창에 PageDown·PageUp을 보내요. 쓰던 창은 그대로예요. |
+| **포커스는 그대로** | PowerPoint·Keynote를 넘길 때 쓰던 작업 창의 포커스를 유지해요. 넘길 때 작업 화면 구석에 작은 알림이 떠요. |
+| **PowerPoint · Keynote** | PowerPoint 슬라이드 쇼(Windows·맥)와 Keynote 발표(맥)를 넘겨요. |
+| **다른 프로그램** | PDF나 브라우저 발표 창을 넘겨요. «주소로 직접 띄우기»로 Canva·구글 슬라이드를 Slick 창에 열 수도 있어요. 외부 창은 «확실하게»(기본값, 잠깐 포커스가 옮겨졌다 돌아와요) 또는 «조용히»(작업 창의 포커스를 유지해요)로 넘겨요. |
 | **프리젠터 키 등록** | 프리젠터 버튼을 눌러 바로 등록해요. Ctrl·Alt·⌘ 조합 단축키는 그대로 통과하고, 연타도 막아요. |
-| **휴대폰 리모컨** | QR을 찍으면 앱 설치 없이 휴대폰이 리모컨이 돼요. |
+| **휴대폰 리모컨** | PC에서 QR 창을 처음 열 때 연결을 시작해요. 휴대폰으로 QR을 찍으면 앱 설치 없이 리모컨을 쓸 수 있어요. |
 | **모니터 지정** | 모니터가 3대 이상이어도 발표 모니터를 골라요. 다시 꽂아도 같은 모니터를 기억하고, «화면 번호 보기»로 바로 확인해요. |
 | **자동 업데이트** | 새 버전을 받아 두었다가 발표가 끝난 뒤에 바꿔요. 설정에서 끄거나 직접 확인할 수 있어요. |
 
@@ -57,14 +57,14 @@
         <source media="(prefers-color-scheme: dark)" srcset="remote-web/public/screens/mac/settings-display-dark.webp">
         <img src="remote-web/public/screens/mac/settings-display.webp" alt="맥 앱 설정 창">
       </picture>
-      <br><sub>맥 앱 · PowerPoint·Keynote·웹 슬라이드·다른 프로그램</sub>
+      <br><sub>맥의 발표 대상 · PowerPoint·Keynote·다른 프로그램</sub>
     </td>
     <td align="center">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="remote-web/public/screens/windows/qr-dark.webp">
         <img src="remote-web/public/screens/windows/qr.webp" width="300" alt="휴대폰 리모컨 QR 창">
       </picture>
-      <br><sub>QR을 찍으면 휴대폰이 리모컨이 돼요</sub>
+      <br><sub>PC에서 QR 창을 열고 휴대폰으로 찍으면 연결돼요</sub>
     </td>
   </tr>
 </table>

@@ -32,7 +32,7 @@ f.onload = () => setTimeout(() => {
   const step = Number(p.get('step') || 0);
   setTimeout(() => {
     // 헤드리스 가상 시간에서는 CSS 전환이 가끔 중간에 멈춰요. 최종 자리를 보려고 전환을 꺼요.
-    d.head.insertAdjacentHTML('beforeend', '<style>.mark,.fake-cursor{transition:none!important}</style>');
+    d.head.insertAdjacentHTML('beforeend', '<style>.shot-pic,.mark,.fake-cursor{transition:none!important}</style>');
     Object.defineProperty(d, 'hidden', { configurable: true, get: () => true });
     d.dispatchEvent(new Event('visibilitychange'));
     if (p.has('debug')) setTimeout(() => {
