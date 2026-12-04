@@ -9,7 +9,8 @@ final class Updater: ObservableObject {
         let version: String
         let page: URL
         let archive: URL
-        let checksums: URL
+        let checksums: URL?
+        let signature: URL?
     }
 
     enum Phase: Equatable {
@@ -28,6 +29,9 @@ final class Updater: ObservableObject {
     static let releasesURL = URL(string: "https://github.com/SsamFlow/Slick/releases")!
     static let archiveName = "Slick-mac.zip"
     static let checksumName = "SHA256SUMS.txt"
+    private static let signatureName = checksumName + ".sig"
+    private static let publicKey = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEd94zNnQMPQNhRspU6CpLBjkooZnvgwoya0lwwGjCAk4iHTHwicWdu9p6BmlTmnHTJHbg10xAHwYGvN8qpkVqig=="
+    private static let signatureError = UpdateError("업데이트 파일 서명을 확인하지 못했어요 · 릴리스 페이지에서 직접 받아 주세요")
     static let bundleID = "com.ssamflow.slick"
     private static let agent = "Slick-Updater"
     private static let interval: TimeInterval = 6 * 60 * 60
@@ -51,7 +55,8 @@ final class Updater: ObservableObject {
     init(sample: Bool = false) {
         current = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? Settings.version
         if sample {
-            latest = Release(version: "1.2.0", page: Self.releasesURL, archive: Self.releasesURL, checksums: Self.releasesURL)
+            latest = Release(version: "1.2.0", page: Self.releasesURL, archive: Self.releasesURL,
+                             checksums: nil, signature: nil)
             lastChecked = Calendar.current.date(bySettingHour: 9, minute: 30, second: 0, of: Date())
             phase = .available
         }
@@ -146,6 +151,7 @@ final class Updater: ObservableObject {
             do {
                 let release = try await Self.fetchLatest()
                 self.lastChecked = Date()
+                if self.latest != release { self.preparedApp = nil }
                 self.latest = release
                 guard let release, Self.compare(release.version, self.current) == .orderedDescending else {
                     self.phase = .upToDate
@@ -204,13 +210,33 @@ final class Updater: ObservableObject {
         let info = try JSONDecoder().decode(GitHubRelease.self, from: data)
         guard !info.draft, !info.prerelease else { return nil }
         let version = info.tag_name.hasPrefix("v") ? String(info.tag_name.dropFirst()) : info.tag_name
-        guard !version.isEmpty,
-              let archive = info.assets.first(where: { $0.name == archiveName })?.browser_download_url,
-              let sums = info.assets.first(where: { $0.name == checksumName })?.browser_download_url else {
-            // 파일이나 무결성 목록이 빠진 릴리스는 설치하지 않아요.
-            return nil
+        let downloads = releasesURL.appendingPathComponent("download").appending(component: info.tag_name)
+        func assetURL(_ name: String) -> URL? {
+            let expected = downloads.appendingPathComponent(name)
+            guard let url = info.assets.first(where: { $0.name == name })?.browser_download_url,
+                  url.absoluteString.caseInsensitiveCompare(expected.absoluteString) == .orderedSame else { return nil }
+            return expected
         }
-        return Release(version: version, page: info.html_url ?? releasesURL, archive: archive, checksums: sums)
+        guard !version.isEmpty,
+              let archive = assetURL(archiveName) else { return nil }
+        return Release(version: version, page: info.html_url ?? releasesURL, archive: archive,
+                       checksums: assetURL(checksumName), signature: assetURL(signatureName))
+    }
+
+    private static func readVerifiedChecksums(_ release: Release, in folder: URL) async throws -> Data {
+        guard let checksumsURL = release.checksums, let signatureURL = release.signature,
+              let keyData = Data(base64Encoded: publicKey) else { throw signatureError }
+        do {
+            let key = try P256.Signing.PublicKey(derRepresentation: keyData)
+            let sumsFile = try await download(checksumsURL, to: folder.appendingPathComponent(checksumName)) { _ in }
+            let signatureFile = try await download(signatureURL, to: folder.appendingPathComponent(signatureName)) { _ in }
+            let sums = try Data(contentsOf: sumsFile)
+            let signature = try P256.Signing.ECDSASignature(derRepresentation: Data(contentsOf: signatureFile))
+            if key.isValidSignature(signature, for: sums) { return sums }
+        } catch {
+            throw signatureError
+        }
+        throw signatureError
     }
 
     private func prepare(_ release: Release) async throws {
@@ -223,8 +249,9 @@ final class Updater: ObservableObject {
         try manager.createDirectory(at: folder, withIntermediateDirectories: true,
                                     attributes: [.posixPermissions: 0o700])
 
-        let sums = try await Self.download(release.checksums, to: folder.appendingPathComponent(Self.checksumName)) { _ in }
-        guard let expected = Self.checksum(in: try String(contentsOf: sums, encoding: .utf8), for: Self.archiveName) else {
+        let sums = try await Self.readVerifiedChecksums(release, in: folder)
+        guard let text = String(data: sums, encoding: .utf8),
+              let expected = Self.checksum(in: text, for: Self.archiveName) else {
             throw UpdateError("무결성 목록에 맥 파일이 없어요")
         }
         let zip = try await Self.download(release.archive, to: folder.appendingPathComponent(Self.archiveName)) { [weak self] percent in

@@ -25,10 +25,13 @@ public sealed class UpdateService : IDisposable
     private const string ExeName = "Slick.exe";
     private const string PortableZipName = "Slick-portable-win-x64.zip";
     private const string ChecksumsName = "SHA256SUMS.txt";
+    private const string SignatureName = ChecksumsName + ".sig";
+    private const string PublicKey = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEd94zNnQMPQNhRspU6CpLBjkooZnvgwoya0lwwGjCAk4iHTHwicWdu9p6BmlTmnHTJHbg10xAHwYGvN8qpkVqig==";
+    private const string SignatureError = "업데이트 파일 서명을 확인하지 못했어요 · 릴리스 페이지에서 직접 받아 주세요";
     private const string InstallMessage = "새 버전으로 바꾸는 중이에요";
 
     /// <summary>Asset: 설치본은 Slick.exe, 포터블은 Slick-portable-win-x64.zip.</summary>
-    private sealed record Release(Version Version, Uri Page, Uri? Asset, Uri? Checksums);
+    private sealed record Release(Version Version, Uri Page, Uri? Asset, Uri? Checksums, Uri? Signature);
 
     public static Version CurrentVersion { get; } =
         Version.Parse(typeof(UpdateService).Assembly.GetName().Version!.ToString(3));
@@ -146,7 +149,7 @@ public sealed class UpdateService : IDisposable
             }
 
             if (release?.Version != _release?.Version || release?.Asset != _release?.Asset ||
-                release?.Checksums != _release?.Checksums)
+                release?.Checksums != _release?.Checksums || release?.Signature != _release?.Signature)
             {
                 _verifiedHash = null;
                 _manualInstallRequested = false;
@@ -286,6 +289,7 @@ public sealed class UpdateService : IDisposable
         string assetName = AssetName;
         Uri? download = null;
         Uri? checksums = null;
+        Uri? signature = null;
         foreach (JsonElement asset in root.GetProperty("assets").EnumerateArray())
         {
             string? name = asset.GetProperty("name").GetString();
@@ -293,9 +297,11 @@ public sealed class UpdateService : IDisposable
                 download = ReadReleaseUri(asset, "browser_download_url", $"download/{tag}/{assetName}");
             else if (name == ChecksumsName)
                 checksums = ReadReleaseUri(asset, "browser_download_url", $"download/{tag}/{ChecksumsName}");
+            else if (name == SignatureName)
+                signature = ReadReleaseUri(asset, "browser_download_url", $"download/{tag}/{SignatureName}");
         }
 
-        return new Release(version, page, download, checksums);
+        return new Release(version, page, download, checksums, signature);
     }
 
     private static Uri? ReadReleaseUri(JsonElement element, string property, string suffix)
@@ -313,8 +319,8 @@ public sealed class UpdateService : IDisposable
         {
             if (_verifiedHash is null)
             {
-                if (release.Checksums is null)
-                    throw new InvalidDataException("SHA256SUMS.txt가 없어 파일의 무결성을 확인하지 못했어요.");
+                if (release.Checksums is null || release.Signature is null)
+                    throw new InvalidDataException(SignatureError);
                 if (release.Asset is null)
                     throw new InvalidDataException(_portable
                         ? "릴리스에 포터블 압축 파일이 없어요. 릴리스 페이지에서 직접 받아 주세요."
@@ -379,14 +385,32 @@ public sealed class UpdateService : IDisposable
         return false;
     }
 
+    private async Task<byte[]> ReadVerifiedChecksumsAsync(Release release, CancellationToken stop)
+    {
+        try
+        {
+            using var key = ECDsa.Create();
+            byte[] keyData = Convert.FromBase64String(PublicKey);
+            key.ImportSubjectPublicKeyInfo(keyData, out int bytesRead);
+            byte[] sums = await _http.GetByteArrayAsync(release.Checksums!, stop);
+            byte[] signature = await _http.GetByteArrayAsync(release.Signature!, stop);
+            if (bytesRead == keyData.Length &&
+                key.VerifyData(sums, signature, HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence))
+                return sums;
+        }
+        catch (Exception ex) when (!stop.IsCancellationRequested &&
+            ex is (FormatException or CryptographicException or HttpRequestException or OperationCanceledException))
+        {
+            throw new InvalidDataException(SignatureError, ex);
+        }
+        throw new InvalidDataException(SignatureError);
+    }
+
     private async Task<string> DownloadAsync(Release release, IProgress<int?> progress, CancellationToken stop)
     {
-        using var checksumResponse = await _http.GetAsync(release.Checksums!, stop);
-        if (!checksumResponse.IsSuccessStatusCode)
-            throw new InvalidDataException("SHA256SUMS.txt를 받지 못해 파일의 무결성을 확인하지 못했어요.");
-
+        byte[] sums = await ReadVerifiedChecksumsAsync(release, stop);
         string assetName = AssetName;
-        using var checksums = new StringReader(await checksumResponse.Content.ReadAsStringAsync(stop));
+        using var checksums = new StreamReader(new MemoryStream(sums), Encoding.UTF8);
         string? expected = null;
         while (checksums.ReadLine() is { } line)
         {
