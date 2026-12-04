@@ -166,7 +166,12 @@ public sealed class SlideCoordinator : IDisposable
             if (monitorChanged && CurrentMonitorTarget().Monitor is { } monitor)
                 viewer.PositionOnMonitor(monitor.Bounds);
             if (previous.WebSlideUrl != next.WebSlideUrl)
-                _ = viewer.NavigateAsync(next.WebSlideUrl);
+            {
+                if (WebSlideWindow.IsUsableSlideUrl(next.WebSlideUrl))
+                    _ = viewer.NavigateAsync(next.WebSlideUrl);
+                else
+                    viewer.Close();
+            }
         }
 
         RefreshTrayAndRelayStatus(publishRelay: true);
@@ -228,6 +233,16 @@ public sealed class SlideCoordinator : IDisposable
 
     public void OpenOrUpdateWebSlideWindow()
     {
+        if (!WebSlideWindow.IsUsableSlideUrl(Settings.WebSlideUrl))
+        {
+            _webSlideWindow?.Close();
+            AddLog("웹 슬라이드", "발표 주소를 먼저 넣어 주세요(구글 슬라이드는 발표 파일의 링크)", false);
+            if (Settings.ShowOsd)
+                _osdWindow.ShowToast("웹 슬라이드 주소를 먼저 넣어 주세요", "!");
+            RefreshTrayAndRelayStatus(publishRelay: true);
+            StateUpdated?.Invoke();
+            return;
+        }
         if (_webSlideWindow is null)
         {
             _webSlideWindow = new WebSlideWindow();

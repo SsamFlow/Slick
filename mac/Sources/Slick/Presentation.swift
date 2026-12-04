@@ -190,10 +190,11 @@ final class WebPresentation: NSObject, WKNavigationDelegate, WKUIDelegate {
         panel.interactive = interactive
         let address = url.trimmingCharacters(in: .whitespacesAndNewlines)
         let withScheme = Self.normalizeSlideURL(address.contains("://") ? address : "https://" + address)
-        guard let target = URL(string: withScheme), ["https", "http"].contains(target.scheme ?? ""),
+        guard Self.isUsableSlideURL(address),
+              let target = URL(string: withScheme), ["https", "http"].contains(target.scheme ?? ""),
               target.host != nil else {
             hide()
-            detail = "웹 슬라이드 주소를 확인해 주세요"
+            detail = "웹 슬라이드 주소를 먼저 넣어 주세요(구글 슬라이드는 발표 파일의 링크)"
             onChange()
             return
         }
@@ -262,6 +263,17 @@ final class WebPresentation: NSObject, WKNavigationDelegate, WKUIDelegate {
         loaded = false
         detail = "웹 슬라이드를 불러오지 못했어요"
         onChange()
+    }
+
+    /// 열어도 되는 발표 주소인지 봐요. 비었거나, 특정 발표가 아닌 구글 슬라이드 첫 화면(로그인 필요)이면 열지 않아요.
+    nonisolated static func isUsableSlideURL(_ url: String) -> Bool {
+        let trimmed = url.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty,
+              let parsed = URL(string: trimmed.contains("://") ? trimmed : "https://" + trimmed),
+              let host = parsed.host?.lowercased() else { return false }
+        if host == "docs.google.com", parsed.path.lowercased().hasPrefix("/presentation"),
+           !parsed.path.contains("/d/") { return false }
+        return true
     }
 
     /// 구글 슬라이드 편집·발표 주소를 로그인 없이 보는 «임베드» 보기로 바꿔요.

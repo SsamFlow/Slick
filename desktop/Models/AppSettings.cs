@@ -23,7 +23,7 @@ public sealed class AppSettings
     /// <summary>고른 모니터를 다시 찾는 정보. 이전 설정 파일에는 없으니 그때는 번호(TargetMonitorIndex)로 찾아요.</summary>
     public MonitorIdentity? TargetMonitor { get; set; }
     public bool MovePowerPointShow { get; set; } = true;
-    public string WebSlideUrl { get; set; } = "https://docs.google.com/presentation/";
+    public string WebSlideUrl { get; set; } = "";
     public bool WebInteractionAllowed { get; set; } = false;
     public string? BoundDeviceName { get; set; }
     public string? BoundDeviceLabel { get; set; }

@@ -88,7 +88,7 @@ struct Settings: Codable, Equatable {
     var monitorName: String?
     var monitorWidth: Double?
     var monitorHeight: Double?
-    var webURL = "https://docs.google.com/presentation/"
+    var webURL = ""
     var webInteraction = false
     var showOSD = true
     var startAtLogin = false
@@ -143,6 +143,8 @@ extension Settings {
         read(.monitorWidth, &monitorWidth)
         read(.monitorHeight, &monitorHeight)
         read(.webURL, &webURL)
+        // 예전 기본값(구글 슬라이드 첫 화면)은 로그인 화면이 떠서 비워 둬요.
+        if !WebPresentation.isUsableSlideURL(webURL) { webURL = "" }
         read(.webInteraction, &webInteraction)
         read(.showOSD, &showOSD)
         read(.startAtLogin, &startAtLogin)

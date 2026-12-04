@@ -44,6 +44,9 @@ public sealed class SettingsService
                     if (string.IsNullOrWhiteSpace(loaded.ClientId))
                         loaded.ClientId = $"pc-{AppSettings.GenerateToken(12)}";
                     loaded.KeyMappings ??= AppSettings.CreateDefaultMappings();
+                    // 예전 기본값(구글 슬라이드 첫 화면)은 로그인 화면이 떠서 비워 둬요.
+                    if (!Slick.Windows.WebSlideWindow.IsUsableSlideUrl(loaded.WebSlideUrl))
+                        loaded.WebSlideUrl = "";
                     return loaded;
                 }
             }

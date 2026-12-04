@@ -124,6 +124,20 @@ public partial class WebSlideWindow : Window
         return $"https://docs.google.com/presentation/d/{kind}{match.Groups[2].Value}/embed?start=false&loop=false&rm=minimal";
     }
 
+    /// <summary>열어도 되는 발표 주소인지 봐요. 비었거나, 특정 발표가 아닌 구글 슬라이드 첫 화면(로그인 필요)이면 열지 않아요.</summary>
+    public static bool IsUsableSlideUrl(string? url)
+    {
+        if (string.IsNullOrWhiteSpace(url)) return false;
+        string trimmed = url.Trim();
+        string withScheme = trimmed.Contains("://") ? trimmed : "https://" + trimmed;
+        if (!Uri.TryCreate(withScheme, UriKind.Absolute, out var parsed)) return false;
+        if (parsed.Host.Equals("docs.google.com", StringComparison.OrdinalIgnoreCase) &&
+            parsed.AbsolutePath.StartsWith("/presentation", StringComparison.OrdinalIgnoreCase) &&
+            !parsed.AbsolutePath.Contains("/d/", StringComparison.OrdinalIgnoreCase))
+            return false;
+        return true;
+    }
+
     private static bool IsGoogleSignIn(string? uri) =>
         Uri.TryCreate(uri, UriKind.Absolute, out var parsed) &&
         (parsed.Host.Equals("accounts.google.com", StringComparison.OrdinalIgnoreCase) ||
