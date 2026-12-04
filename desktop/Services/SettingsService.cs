@@ -19,11 +19,18 @@ public sealed class SettingsService
 
     public SettingsService()
     {
-        string dir = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "Slick");
-        Directory.CreateDirectory(dir);
+        // 설치본은 %APPDATA%\Slick, 포터블은 exe 옆 Slick-data(쓸 수 없으면 임시 폴더). InstallPaths 한곳에서 정해요.
+        string dir = InstallPaths.SettingsDirectory
+            ?? Path.Combine(AppContext.BaseDirectory, InstallPaths.PortableDataName);
         _settingsPath = Path.Combine(dir, "settings.json");
+        try
+        {
+            Directory.CreateDirectory(dir);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // 폴더를 못 만들어도 기본 설정으로 실행해요(저장할 때 다시 시도해요).
+        }
         Current = Load();
     }
 
@@ -57,7 +64,14 @@ public sealed class SettingsService
         }
 
         var defaults = CreateSmartDefaults();
-        Save(defaults);
+        try
+        {
+            Save(defaults);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // 쓸 수 없는 폴더여도 시작은 해요. 바꾼 설정을 저장하지 못하면 설정 창이 알려요.
+        }
         return defaults;
     }
 

@@ -560,4 +560,39 @@ final class SlickModel: ObservableObject {
             log("로그인 항목", error.localizedDescription, false)
         }
     }
+
+    // MARK: 지우기
+
+    /// 설정 → 일반 «Slick 지우기». 확인 창 → 멈춤 → 목록대로 지우기 → 앱을 휴지통으로 → 끝내기.
+    func uninstall() {
+        guard !sample, Uninstaller.confirm() else { return }
+        prepareForUninstall()
+        Task { @MainActor in
+            let result = await Uninstaller.run()
+            osd.show(action: .next, label: result.message, page: nil, on: workScreen,
+                     symbol: result.complete ? "checkmark" : "exclamationmark")
+            onUninstalled()
+            try? await Task.sleep(for: .seconds(1.6))
+            NSApp.terminate(nil)
+        }
+    }
+
+    /// 메뉴 막대 아이콘을 걷어요(SlickDelegate가 채워요).
+    var onUninstalled: () -> Void = {}
+
+    /// 지우는 동안 설정·웹 데이터를 다시 쓰지 않게 모두 멈춰요.
+    private func prepareForUninstall() {
+        timer?.invalidate()
+        timer = nil
+        updater.stop()
+        input.active = false
+        input.stopTap()
+        commandTask?.cancel()
+        pendingCommands.removeAll()
+        blackPanel.orderOut(nil)
+        if webOpen { hideWeb() }
+        var offline = settings
+        offline.relayEnabled = false
+        relay.configure(offline)
+    }
 }

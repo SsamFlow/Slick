@@ -104,7 +104,7 @@ final class PresenterInput {
         return nil
     }
 
-    private func stopTap() {
+    func stopTap() {
         if let tap { CFMachPortInvalidate(tap) }
         if let source { CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes) }
         tap = nil

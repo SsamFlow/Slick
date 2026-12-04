@@ -448,6 +448,13 @@ struct SettingsView: View {
                 Text("고급").font(SlickFont.size(13, weight: .semibold))
             }
             .tint(t.brand)
+            VStack(spacing: 0) {
+                row("Slick 지우기", "설정까지 모두 지워요") {
+                    Button("지우기") { model.uninstall() }
+                        .buttonStyle(SettingsButtonStyle(theme: t, danger: true))
+                        .accessibilityLabel("Slick 지우기")
+                }
+            }.modifier(Card(theme: t)).padding(.top, 8)
         }
     }
 
@@ -558,11 +565,12 @@ private struct SettingsButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
     let theme: Theme
     var prominent = false
+    var danger = false
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(SlickFont.size(12, weight: .medium))
-            .foregroundStyle(prominent ? .white : theme.brand)
+            .foregroundStyle(prominent ? .white : danger ? theme.danger : theme.brand)
             .padding(.horizontal, 10).padding(.vertical, 6)
             .background(prominent ? theme.brandFill : configuration.isPressed ? theme.brandSoft : theme.surface,
                         in: RoundedRectangle(cornerRadius: 6))

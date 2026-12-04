@@ -364,6 +364,9 @@
                             </StackPanel>
 
                             <StackPanel x:Name="GeneralPage" Visibility="Collapsed">
+                                <TextBlock x:Name="PortableText" Style="{StaticResource Hint}" TextWrapping="Wrap"
+                                           Margin="{StaticResource SectionGap}" Visibility="Collapsed"
+                                           Text="포터블로 실행 중 · 설정은 이 폴더의 Slick-data에 저장돼요" />
                                 <Border Style="{StaticResource Card}" Padding="{StaticResource HeroPadding}" Margin="{StaticResource SectionGap}">
                                     <StackPanel>
                                         <TextBlock Text="업데이트" Style="{StaticResource SectionLabel}" />
@@ -390,7 +393,7 @@
                                         </DockPanel>
                                     </StackPanel>
                                 </Border>
-                                <Border Style="{StaticResource Card}" Padding="{StaticResource RowPadding}" Margin="{StaticResource SectionGap}">
+                                <Border x:Name="StartupCard" Style="{StaticResource Card}" Padding="{StaticResource RowPadding}" Margin="{StaticResource SectionGap}">
                                     <DockPanel>
                                         <CheckBox x:Name="StartupSwitch" DockPanel.Dock="Right" Style="{StaticResource Switch}"
                                                   AutomationProperties.Name="Windows 시작 시 실행" Click="OnToggleSetting" />
@@ -412,6 +415,15 @@
                                                      LostKeyboardFocus="OnTextCommitted" KeyDown="OnTextKeyDown" />
                                         </StackPanel>
                                     </Expander>
+                                </Border>
+                                <Border Style="{StaticResource Card}" Padding="{StaticResource RowPadding}" Margin="0,18,0,0">
+                                    <DockPanel>
+                                        <Button x:Name="UninstallButton" DockPanel.Dock="Right" Content="Slick 지우기"
+                                                Style="{StaticResource QuietButton}" Foreground="{DynamicResource Danger}"
+                                                AutomationProperties.Name="Slick 지우기" Click="OnUninstall" />
+                                        <TextBlock x:Name="UninstallHint" Text="설정까지 모두 지워요" Style="{StaticResource Hint}"
+                                                   TextWrapping="Wrap" VerticalAlignment="Center" />
+                                    </DockPanel>
                                 </Border>
                             </StackPanel>
                         </Grid>

@@ -146,9 +146,10 @@ public partial class WebSlideWindow : Window
     {
         try
         {
-            // 로그인 정보가 exe 위치·업데이트와 상관없이 남도록 사용자 폴더에 웹 데이터를 둬요.
-            string dataFolder = System.IO.Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Slick", "WebView2");
+            // 로그인 정보가 exe 위치·업데이트와 상관없이 남도록 사용자 폴더(포터블이면 Slick-data)에 웹 데이터를 둬요.
+            // 폴더를 못 정하면 null(WebView2 기본값 «exe이름.WebView2»)이 아니라 실패로 봐요.
+            string dataFolder = Slick.Services.InstallPaths.WebView2Directory
+                ?? throw new InvalidOperationException("웹 데이터 폴더를 정하지 못했어요.");
             var environment = await Microsoft.Web.WebView2.Core.CoreWebView2Environment.CreateAsync(null, dataFolder);
             await WebView.EnsureCoreWebView2Async(environment);
             // 웹 페이지가 여는 새 창(로그인 팝업 등)이 발표 화면이나 작업 화면을 가리지 않게 해요.

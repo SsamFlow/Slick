@@ -30,6 +30,7 @@ public partial class SettingsWindow : Window
     private IReadOnlyList<MonitorInfo> _monitors = [];
     private bool _ready;
     private bool _listening;
+    private bool _uninstalling;
     private int? _pendingKey;
     private string? _pendingDevice;
     private int _captureVersion;
@@ -47,6 +48,9 @@ public partial class SettingsWindow : Window
         InitializeComponent();
 
         CurrentVersionText.Text = $"현재 버전 · {UpdateService.CurrentVersion}";
+        // 렌더 모드(_coordinator 없음)는 설치본 화면을 그려요.
+        if (coordinator is not null && InstallPaths.IsPortable)
+            ShowPortableLayout();
         ActionChoices.ItemsSource = Enum.GetValues<SlideAction>()
             .Where(action => action != SlideAction.None)
             .Select(action => new ActionChoice(action, FormatActionLabel(action)));
@@ -78,7 +82,8 @@ public partial class SettingsWindow : Window
             _coordinator.InputService.CaptureCompleted += OnKeyCaptured;
             SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
             PreviewKeyDown += OnPreviewKeyDown;
-            Closing += (_, e) => e.Cancel = !CommitTextEdits();
+            // 지우는 중에는 고치던 글을 저장하지 않고 바로 닫아요(지운 설정 폴더를 다시 만들지 않게).
+            Closing += (_, e) => e.Cancel = !_uninstalling && !CommitTextEdits();
             Closed += (_, _) =>
             {
                 _ready = false;
@@ -93,6 +98,23 @@ public partial class SettingsWindow : Window
                 SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
             };
         }
+    }
+
+    /// <summary>
+    /// 포터블: «포터블로 실행 중» 표시, «Windows 시작 시 실행» 숨김(레지스트리를 쓰지 않아요),
+    /// «Slick 지우기» 대신 폴더 지우기 안내와 [폴더 열기].
+    /// </summary>
+    private void ShowPortableLayout()
+    {
+        PortableText.Text = InstallPaths.PortableDataFallback
+            ? "포터블로 실행 중 · 이 폴더에 쓸 수 없어 설정을 임시 폴더에 저장해요"
+            : "포터블로 실행 중 · 설정은 이 폴더의 Slick-data에 저장돼요";
+        PortableText.Visibility = Visibility.Visible;
+        StartupCard.Visibility = Visibility.Collapsed;
+        UninstallHint.Text = "Slick을 끝낸 뒤 이 폴더를 지우면 깨끗이 지워져요";
+        UninstallButton.Content = "폴더 열기";
+        UninstallButton.ClearValue(ForegroundProperty);
+        System.Windows.Automation.AutomationProperties.SetName(UninstallButton, "폴더 열기");
     }
 
     internal void SetPreviewPage(int page, bool listening, bool saved, Version? updateVersion)
@@ -140,8 +162,10 @@ public partial class SettingsWindow : Window
         };
         UpdateStatusText.SetResourceReference(TextBlock.ForegroundProperty, state == UpdateState.Error ? "Danger" : "Ink");
         LastUpdateCheckText.Text = lastChecked is { } time ? $"마지막 확인 · {time:yyyy.MM.dd HH:mm}" : "마지막 확인 · —";
-        UpdateDetailText.Text = detail ?? (state == UpdateState.ManualInstall
-            ? "설치 폴더에 쓸 수 없어요. 내려받은 파일의 위치를 열어 직접 바꿀 수 있어요." : "");
+        UpdateDetailText.Text = detail ?? (state != UpdateState.ManualInstall ? ""
+            : _coordinator is not null && InstallPaths.IsPortable
+                ? "이 폴더에 쓸 수 없어요. 내려받은 압축 파일을 풀어 Slick 폴더를 직접 바꿀 수 있어요."
+                : "설치 폴더에 쓸 수 없어요. 내려받은 파일의 위치를 열어 직접 바꿀 수 있어요.");
         UpdateDetailText.Visibility = UpdateDetailText.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
 
         string suffix = available is not null ? " · 새 버전 있음" : state == UpdateState.Current ? " · 최신 버전" : "";
@@ -453,6 +477,24 @@ public partial class SettingsWindow : Window
     }
 
     private void OnOpenQr(object sender, RoutedEventArgs e) => _coordinator?.ShowQrWindow();
+
+    private void OnUninstall(object sender, RoutedEventArgs e)
+    {
+        if (_coordinator is null || System.Windows.Application.Current is not App app) return;
+        if (InstallPaths.IsPortable)
+        {
+            if (!InstallService.OpenPortableFolder())
+                ShowNotice("폴더를 열지 못했어요", success: false);
+            return;
+        }
+        CancelKeyEntry();
+        if (app.RequestUninstall(this))
+        {
+            _uninstalling = true;
+            _inputTimer.Stop();
+            _pendingText.Clear();
+        }
+    }
 
     private void OnRegenerateQr(object sender, RoutedEventArgs e)
     {

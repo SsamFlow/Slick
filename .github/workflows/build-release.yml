@@ -93,12 +93,54 @@ jobs:
           path: screens/windows/*.png
           if-no-files-found: error
 
-      - name: Package Portable Archive
+      - name: Package Zip Archive
         shell: pwsh
         run: |
           if (-not (Test-Path publish/win-x64/Slick.exe)) { throw "Slick.exe not found" }
           Copy-Item publish/win-x64/Slick.exe publish/Slick.exe -Force
           Compress-Archive -Path publish/Slick.exe -DestinationPath publish/Slick-win-x64.zip
+
+      # 포터블: 네이티브 DLL을 %TEMP%\.net에 풀지 않도록 exe 옆 파일로 두고, 앱이 포터블 빌드임을 알도록 표시해요.
+      - name: Publish Portable Build
+        shell: pwsh
+        env:
+          APP_VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          $versionArgs = @()
+          if ($env:APP_VERSION) { $versionArgs = @("-p:Version=$env:APP_VERSION") }
+          dotnet publish desktop/Slick.csproj @versionArgs `
+            -c Release `
+            -r win-x64 `
+            --self-contained true `
+            -p:PublishSingleFile=true `
+            -p:IncludeNativeLibrariesForSelfExtract=false `
+            -p:EnableCompressionInSingleFile=true `
+            -p:SlickPortable=true `
+            -o publish/portable-out
+
+      - name: Package Portable Zip
+        shell: pwsh
+        run: |
+          $out = 'publish/portable-out'
+          foreach ($name in 'Slick.exe', 'wpfgfx_cor3.dll', 'WebView2Loader.dll') {
+            if (-not (Test-Path (Join-Path $out $name))) { throw "$name not found next to the portable exe" }
+          }
+          $folder = 'publish/portable/Slick'
+          New-Item -ItemType Directory -Force -Path $folder | Out-Null
+          Copy-Item -Path "$out/*" -Destination $folder -Recurse -Force
+          Get-ChildItem -Path $folder -Filter *.pdb -Recurse | Remove-Item -Force
+          $notice = '이 파일이 있으면 Slick이 설치 없이 이 폴더에서 실행돼요. 설정은 Slick-data 폴더에 저장돼요.'
+          [IO.File]::WriteAllText((Join-Path $folder 'portable.txt'), $notice + "`r`n", [Text.UTF8Encoding]::new($true))
+          Get-ChildItem $folder | Format-Table Name, Length
+          Compress-Archive -Path publish/portable/Slick -DestinationPath publish/Slick-portable-win-x64.zip
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $zip = [IO.Compression.ZipFile]::OpenRead((Resolve-Path publish/Slick-portable-win-x64.zip))
+          try {
+            $names = $zip.Entries | ForEach-Object { $_.FullName.Replace('\', '/') }
+            if (-not ($names -contains 'Slick/Slick.exe')) { throw "Slick/Slick.exe missing in portable zip: $($names -join ', ')" }
+            if (-not ($names -contains 'Slick/portable.txt')) { throw 'Slick/portable.txt missing in portable zip' }
+          }
+          finally { $zip.Dispose() }
 
       - name: Upload Build Artifact
         uses: actions/upload-artifact@v4
@@ -107,6 +149,7 @@ jobs:
           path: |
             publish/Slick.exe
             publish/Slick-win-x64.zip
+            publish/Slick-portable-win-x64.zip
 
   build-mac:
     runs-on: macos-latest
@@ -185,7 +228,7 @@ jobs:
         working-directory: release-assets
         run: |
           set -euo pipefail
-          sha256sum Slick.exe Slick-win-x64.zip Slick-mac.zip Slick-mac.dmg > SHA256SUMS.txt
+          sha256sum Slick.exe Slick-win-x64.zip Slick-portable-win-x64.zip Slick-mac.zip Slick-mac.dmg > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
       - name: Publish GitHub Release
@@ -198,6 +241,7 @@ jobs:
             ## 다운로드
 
             - Windows x64에서 `Slick.exe`를 바로 실행하거나 `Slick-win-x64.zip`을 풀고 실행해요.
+            - 설치 없이 쓰려면 `Slick-portable-win-x64.zip`을 풀어 `Slick.exe`를 실행해요(USB·초기화되는 학교 PC용).
             - macOS 13 이상에서는 `Slick-mac.dmg`를 열어 Slick을 응용 프로그램 폴더로 옮기거나 `Slick-mac.zip`을 풀어요.
             - Mac 앱은 임시 서명으로 배포해요. 처음 실행할 때 차단되면, 해당 메뉴를 제공하는 macOS에서는 Slick을 Control-클릭한 뒤 ‘열기’를 선택해요. ‘열기’가 없거나 계속 차단되면 실행을 한 번 시도한 뒤 시스템 설정 → 개인정보 보호 및 보안 → ‘그래도 열기’를 선택해요.
             - 앱 안에서 자동으로 업데이트돼요(설정 → 일반에서 끌 수 있어요).
@@ -206,6 +250,7 @@ jobs:
           files: |
             release-assets/Slick.exe
             release-assets/Slick-win-x64.zip
+            release-assets/Slick-portable-win-x64.zip
             release-assets/Slick-mac.zip
             release-assets/Slick-mac.dmg
             release-assets/SHA256SUMS.txt

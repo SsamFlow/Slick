@@ -81,6 +81,8 @@ final class SlickDelegate: NSObject, NSApplicationDelegate {
     private var permissionWindow: NSWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // 응용 프로그램 폴더 밖이면 옮길지 한 번 묻고, 옮겼으면 새 위치에서 다시 열어요.
+        if AppMover.offerIfNeeded() { return }
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         self.item = item
         item.button?.target = self
@@ -95,6 +97,13 @@ final class SlickDelegate: NSObject, NSApplicationDelegate {
         model.onShowQR = { [weak self] in self?.openQR() }
         model.onShowPermissions = { [weak self] in self?.openPermissions() }
         model.onStatusChange = { [weak self] in self?.refreshIcon() }
+        model.onUninstalled = { [weak self] in
+            guard let self else { return }
+            self.popover.performClose(nil)
+            for window in [self.settingsWindow, self.qrWindow, self.permissionWindow] { window?.close() }
+            if let item = self.item { NSStatusBar.system.removeStatusItem(item) }
+            self.item = nil
+        }
         NotificationCenter.default.addObserver(self, selector: #selector(screensChanged),
                                                name: NSApplication.didChangeScreenParametersNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(appearanceChanged),

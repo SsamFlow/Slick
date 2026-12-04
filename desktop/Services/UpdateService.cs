@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO;
+using System.IO.Compression;
 using System.Net;
 using System.Net.Http;
 using System.Security.Cryptography;
@@ -22,10 +23,12 @@ public sealed class UpdateService : IDisposable
     private const string ReleaseUrl = "https://api.github.com/repos/SsamFlow/Slick/releases/latest";
     private const string ReleasePage = "https://github.com/SsamFlow/Slick/releases/";
     private const string ExeName = "Slick.exe";
+    private const string PortableZipName = "Slick-portable-win-x64.zip";
     private const string ChecksumsName = "SHA256SUMS.txt";
     private const string InstallMessage = "새 버전으로 바꾸는 중이에요";
 
-    private sealed record Release(Version Version, Uri Page, Uri? Exe, Uri? Checksums);
+    /// <summary>Asset: 설치본은 Slick.exe, 포터블은 Slick-portable-win-x64.zip.</summary>
+    private sealed record Release(Version Version, Uri Page, Uri? Asset, Uri? Checksums);
 
     public static Version CurrentVersion { get; } =
         Version.Parse(typeof(UpdateService).Assembly.GetName().Version!.ToString(3));
@@ -40,6 +43,9 @@ public sealed class UpdateService : IDisposable
     private readonly string _exePath = Environment.ProcessPath!;
     private readonly string _directory;
     private readonly Task _initialized;
+    // 포터블은 Slick.exe만 바꾸면 exe 옆 네이티브 DLL(.NET 패치 버전마다 다름)과 어긋날 수 있어
+    // 릴리스의 포터블 압축 파일로 폴더의 Slick 파일 전체를 바꿔요(portable.txt·Slick-data는 그대로).
+    private readonly bool _portable = InstallPaths.IsPortable;
 
     private Release? _release;
     private Version? _notifiedVersion;
@@ -50,8 +56,14 @@ public sealed class UpdateService : IDisposable
     private bool _showCheckError;
     private bool _disposed;
 
-    private string DownloadPath => Path.Combine(_directory, "download", ExeName);
+    private string AssetName => _portable ? PortableZipName : ExeName;
+    private string DownloadPath => Path.Combine(_directory, "download", AssetName);
+    /// <summary>포터블: 압축을 푼 곳. 안에 Slick\Slick.exe와 DLL이 있어요.</summary>
+    private string StagedDirectory => Path.Combine(_directory, "download", "portable");
+    private string StagedExe => Path.Combine(StagedDirectory, InstallPaths.AppName, ExeName);
     private string BackupPath => _exePath + ".old";
+    /// <summary>포터블: 바꾸기 전 파일을 옮겨 두는 곳(사용자 폴더에 .old를 남기지 않아요).</summary>
+    private string PortableBackupDirectory => Path.Combine(_directory, "backup");
     private string FailurePath => Path.Combine(_directory, "failure.txt");
 
     public UpdateState State { get; private set; }
@@ -75,9 +87,10 @@ public sealed class UpdateService : IDisposable
         _showToast = showToast;
         _shutdown = shutdown;
 
-        string pathKey = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(_exePath.ToUpperInvariant())));
-        _directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "Slick", "updates", pathKey);
+        // 설치본: %LOCALAPPDATA%\Slick\updates\<exe 경로 해시>, 포터블: Slick-data\updates (InstallPaths 한곳에서 정해요).
+        _directory = InstallPaths.UpdatesDirectory(_exePath)
+            ?? Path.Combine(InstallPaths.TempDirectory, "Slick-updates",
+                Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(_exePath.ToUpperInvariant()))));
         _http.DefaultRequestHeaders.UserAgent.ParseAdd("Slick-Updater");
         _http.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
 
@@ -132,7 +145,7 @@ public sealed class UpdateService : IDisposable
                 LastChecked = DateTimeOffset.Now;
             }
 
-            if (release?.Version != _release?.Version || release?.Exe != _release?.Exe ||
+            if (release?.Version != _release?.Version || release?.Asset != _release?.Asset ||
                 release?.Checksums != _release?.Checksums)
             {
                 _verifiedHash = null;
@@ -269,18 +282,20 @@ public sealed class UpdateService : IDisposable
 
         Uri page = ReadReleaseUri(root, "html_url", $"tag/{tag}")
             ?? throw new InvalidDataException("릴리스 주소를 확인하지 못했어요.");
-        Uri? exe = null;
+        // 포터블은 포터블 압축 파일만 받아요(Slick.exe는 네이티브 DLL을 %TEMP%에 풀어요).
+        string assetName = AssetName;
+        Uri? download = null;
         Uri? checksums = null;
         foreach (JsonElement asset in root.GetProperty("assets").EnumerateArray())
         {
             string? name = asset.GetProperty("name").GetString();
-            if (name == ExeName)
-                exe = ReadReleaseUri(asset, "browser_download_url", $"download/{tag}/{ExeName}");
+            if (name == assetName)
+                download = ReadReleaseUri(asset, "browser_download_url", $"download/{tag}/{assetName}");
             else if (name == ChecksumsName)
                 checksums = ReadReleaseUri(asset, "browser_download_url", $"download/{tag}/{ChecksumsName}");
         }
 
-        return new Release(version, page, exe, checksums);
+        return new Release(version, page, download, checksums);
     }
 
     private static Uri? ReadReleaseUri(JsonElement element, string property, string suffix)
@@ -300,8 +315,10 @@ public sealed class UpdateService : IDisposable
             {
                 if (release.Checksums is null)
                     throw new InvalidDataException("SHA256SUMS.txt가 없어 파일의 무결성을 확인하지 못했어요.");
-                if (release.Exe is null)
-                    throw new InvalidDataException("릴리스에 Slick.exe가 없어요.");
+                if (release.Asset is null)
+                    throw new InvalidDataException(_portable
+                        ? "릴리스에 포터블 압축 파일이 없어요. 릴리스 페이지에서 직접 받아 주세요."
+                        : "릴리스에 Slick.exe가 없어요.");
 
                 DownloadPercent = null;
                 SetState(UpdateState.Downloading);
@@ -368,18 +385,19 @@ public sealed class UpdateService : IDisposable
         if (!checksumResponse.IsSuccessStatusCode)
             throw new InvalidDataException("SHA256SUMS.txt를 받지 못해 파일의 무결성을 확인하지 못했어요.");
 
+        string assetName = AssetName;
         using var checksums = new StringReader(await checksumResponse.Content.ReadAsStringAsync(stop));
         string? expected = null;
         while (checksums.ReadLine() is { } line)
         {
-            if (!line.EndsWith("  " + ExeName, StringComparison.Ordinal)) continue;
-            if (expected is not null || line.Length != 66 + ExeName.Length ||
+            if (!line.EndsWith("  " + assetName, StringComparison.Ordinal)) continue;
+            if (expected is not null || line.Length != 66 + assetName.Length ||
                 !line.AsSpan(0, 64).ToString().All(Uri.IsHexDigit))
-                throw new InvalidDataException("Slick.exe의 SHA-256 기록이 올바르지 않아요.");
+                throw new InvalidDataException($"{assetName}의 SHA-256 기록이 올바르지 않아요.");
             expected = line[..64];
         }
         if (expected is null)
-            throw new InvalidDataException("Slick.exe의 SHA-256 기록을 찾지 못했어요.");
+            throw new InvalidDataException($"{assetName}의 SHA-256 기록을 찾지 못했어요.");
 
         Directory.CreateDirectory(Path.GetDirectoryName(DownloadPath)!);
         string temporary = DownloadPath + ".part";
@@ -388,7 +406,7 @@ public sealed class UpdateService : IDisposable
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(stop);
             timeout.CancelAfter(TimeSpan.FromMinutes(15));
             CancellationToken download = timeout.Token;
-            using var response = await _http.GetAsync(release.Exe!, HttpCompletionOption.ResponseHeadersRead, download);
+            using var response = await _http.GetAsync(release.Asset!, HttpCompletionOption.ResponseHeadersRead, download);
             response.EnsureSuccessStatusCode();
             long? total = response.Content.Headers.ContentLength;
             using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
@@ -421,12 +439,29 @@ public sealed class UpdateService : IDisposable
             if (!string.Equals(expected, actual, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException("내려받은 파일의 SHA-256이 일치하지 않아요.");
             File.Move(temporary, DownloadPath, overwrite: true);
-            return actual;
+            return _portable ? ExtractPortable(release.Version) : actual;
         }
         finally
         {
             File.Delete(temporary);
         }
+    }
+
+    /// <summary>
+    /// 포터블: 검증한 압축 파일을 풀고(경로 밖으로 나가는 항목은 .NET이 막아요) Slick\Slick.exe가 Slick이고
+    /// 릴리스 버전과 같은지 봐요. 바꾸기 스크립트가 다시 확인하도록 풀린 Slick.exe의 SHA-256을 돌려줘요.
+    /// </summary>
+    private string ExtractPortable(Version version)
+    {
+        if (Directory.Exists(StagedDirectory))
+            Directory.Delete(StagedDirectory, recursive: true);
+        ZipFile.ExtractToDirectory(DownloadPath, StagedDirectory);
+        if (!InstallPaths.IsSlickExecutable(StagedExe))
+            throw new InvalidDataException("포터블 압축 파일에 Slick.exe가 없어요.");
+        if (InstallPaths.ReadFileVersion(StagedExe) != version)
+            throw new InvalidDataException("포터블 압축 파일의 Slick.exe 버전이 릴리스와 달라요.");
+        using var stream = File.OpenRead(StagedExe);
+        return Convert.ToHexString(SHA256.HashData(stream));
     }
 
     private bool CanWriteExecutableDirectory()
@@ -452,12 +487,16 @@ public sealed class UpdateService : IDisposable
         string script = Path.Combine(_directory, "replace.ps1");
         string ready = Path.Combine(_directory, "ready");
         string apply = Path.Combine(_directory, "apply");
-        if (File.Exists(BackupPath))
+        if (_portable && Directory.Exists(PortableBackupDirectory))
+            throw new InvalidDataException("이전 복구 파일이 남아 있어요. Slick-data\\updates\\backup 폴더를 확인해 주세요.");
+        if (!_portable && File.Exists(BackupPath))
             throw new InvalidDataException("이전 복구 파일이 남아 있어요. 설치 폴더의 .old 파일을 확인해 주세요.");
+        if (_portable && !File.Exists(StagedExe))
+            throw new InvalidDataException("내려받은 포터블 파일이 없어요. 다시 시도해 주세요.");
 
         File.Delete(ready);
         File.Delete(apply);
-        await File.WriteAllTextAsync(script, ReplaceScript, stop);
+        await File.WriteAllTextAsync(script, _portable ? PortableReplaceScript : ReplaceScript, stop);
         string powershell = Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
         var info = new ProcessStartInfo(powershell) { UseShellExecute = false, CreateNoWindow = true };
         foreach (string argument in new[] { "-NoLogo", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden",
@@ -467,6 +506,8 @@ public sealed class UpdateService : IDisposable
         info.Environment["SLICK_UPDATE_EXE"] = _exePath;
         info.Environment["SLICK_UPDATE_HASH"] = _verifiedHash;
         info.Environment["SLICK_UPDATE_VERSION"] = version.ToString();
+        // --portable 인자로만 포터블인 경우, 바꾼 뒤 다시 실행할 때도 넘겨야 설치본으로 넘어가지 않아요.
+        info.Environment["SLICK_UPDATE_PORTABLE_ARG"] = InstallPaths.PortableByArgument ? "1" : "0";
 
         using Process worker = Process.Start(info) ?? throw new IOException("업데이트 도우미를 열지 못했어요.");
         bool committed = false;
@@ -523,7 +564,15 @@ public sealed class UpdateService : IDisposable
                 if (File.Exists(installed))
                 {
                     string marker = (await File.ReadAllTextAsync(installed, stop)).Trim();
-                    File.Delete(BackupPath);
+                    if (_portable)
+                    {
+                        if (Directory.Exists(PortableBackupDirectory))
+                            Directory.Delete(PortableBackupDirectory, recursive: true);
+                    }
+                    else
+                    {
+                        File.Delete(BackupPath);
+                    }
                     File.Delete(installed);
                     if (Version.TryParse(marker, out Version? expected) && CurrentVersion < expected)
                     {
@@ -653,6 +702,114 @@ public sealed class UpdateService : IDisposable
         finally {
             try { [IO.File]::Delete($temp) }
             finally { $lock.Dispose() }
+        }
+        """;
+
+    // 포터블: 풀어 둔 Slick 폴더의 파일(Slick.exe·네이티브 DLL 등)로 exe 폴더의 같은 이름 파일을 바꿔요.
+    // portable.txt와 Slick-data는 건드리지 않고, 바꾸기 전 파일은 updates\backup에 옮겨 두었다가 실패하면 모두 되돌려요.
+    // ASCII만 써요(한글 경로는 환경 변수로 받아요).
+    private const string PortableReplaceScript = """
+        $ErrorActionPreference = 'Stop'
+        $exe = $env:SLICK_UPDATE_EXE
+        $directory = [IO.Path]::GetDirectoryName($exe)
+        $source = Join-Path $PSScriptRoot 'download\portable\Slick'
+        $backupRoot = Join-Path $PSScriptRoot 'backup'
+        $arguments = @('--minimized')
+        if ($env:SLICK_UPDATE_PORTABLE_ARG -eq '1') { $arguments += '--portable' }
+        $lock = [IO.File]::Open((Join-Path $PSScriptRoot 'install.lock'), 'OpenOrCreate', 'ReadWrite', 'None')
+        $replaced = New-Object 'System.Collections.Generic.List[string]'
+        $added = New-Object 'System.Collections.Generic.List[string]'
+        $committed = $false
+        $exited = $false
+        $ownsBackup = $false
+
+        # The running exe may have been renamed; the new Slick.exe replaces that file, other files keep their names.
+        function Get-Target([string]$relative) {
+            if ($relative -ieq 'Slick.exe') { return $exe }
+            return (Join-Path $directory $relative)
+        }
+
+        function Invoke-Retry([scriptblock]$action) {
+            for ($i = 0; ; $i++) {
+                try { & $action; return }
+                catch { if ($i -ge 10) { throw }; Start-Sleep -Milliseconds 300 }
+            }
+        }
+
+        try {
+            $parent = [Diagnostics.Process]::GetProcessById([int]$env:SLICK_UPDATE_PID)
+            $null = $parent.Handle
+            [IO.File]::WriteAllText((Join-Path $PSScriptRoot 'ready'), '')
+            $exited = $parent.WaitForExit(30000)
+            $committed = [IO.File]::Exists((Join-Path $PSScriptRoot 'apply'))
+            if (-not $committed) { return }
+            if (-not $exited) { throw 'Slick did not exit.' }
+
+            $newExe = Join-Path $source 'Slick.exe'
+            if ((Get-FileHash -LiteralPath $newExe -Algorithm SHA256).Hash -ne $env:SLICK_UPDATE_HASH) {
+                throw 'SHA-256 mismatch.'
+            }
+            if ([IO.Directory]::Exists($backupRoot)) { throw 'Backup folder already exists.' }
+            $ownsBackup = $true
+
+            $prefix = $source.TrimEnd('\') + '\'
+            foreach ($file in [IO.Directory]::GetFiles($source, '*', [IO.SearchOption]::AllDirectories)) {
+                $relative = $file.Substring($prefix.Length)
+                if ($relative -ieq 'portable.txt') { continue }
+                if ($relative -ieq 'Slick-data' -or $relative.StartsWith('Slick-data\', [StringComparison]::OrdinalIgnoreCase)) { continue }
+                $target = Get-Target $relative
+                $backup = Join-Path $backupRoot $relative
+                $null = [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($target))
+                if ([IO.File]::Exists($target)) {
+                    $null = [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($backup))
+                    Invoke-Retry { [IO.File]::Move($target, $backup) }
+                    $replaced.Add($relative)
+                }
+                else {
+                    $added.Add($relative)
+                }
+                Invoke-Retry { [IO.File]::Copy($file, $target) }
+            }
+
+            $updated = Start-Process -FilePath $exe -ArgumentList $arguments -WorkingDirectory $directory -PassThru
+            if ($updated.WaitForExit(3000)) { throw 'The updated Slick exited during startup.' }
+            [IO.File]::WriteAllText((Join-Path $PSScriptRoot 'installed'), $env:SLICK_UPDATE_VERSION)
+        }
+        catch {
+            if (-not $committed) { throw }
+            $problem = $_.Exception.Message
+            $canRestart = $exited
+            try {
+                foreach ($relative in $added) {
+                    $target = Get-Target $relative
+                    if ([IO.File]::Exists($target)) { Invoke-Retry { [IO.File]::Delete($target) } }
+                }
+                foreach ($relative in $replaced) {
+                    $target = Get-Target $relative
+                    if ([IO.File]::Exists($target)) { Invoke-Retry { [IO.File]::Delete($target) } }
+                    Invoke-Retry { [IO.File]::Move((Join-Path $backupRoot $relative), $target) }
+                }
+                # Every backed-up file is back in place here, so the backup folder made by this run is empty.
+                if ($ownsBackup -and [IO.Directory]::Exists($backupRoot)) {
+                    [IO.Directory]::Delete($backupRoot, $true)
+                }
+            }
+            catch {
+                $canRestart = $false
+                $problem += ' Rollback failed: ' + $_.Exception.Message
+            }
+            try {
+                [IO.File]::WriteAllLines((Join-Path $PSScriptRoot 'failure.txt'),
+                    [string[]]@($env:SLICK_UPDATE_VERSION, $problem))
+            }
+            finally {
+                if ($canRestart) {
+                    Start-Process -FilePath $exe -ArgumentList $arguments -WorkingDirectory $directory
+                }
+            }
+        }
+        finally {
+            $lock.Dispose()
         }
         """;
 }

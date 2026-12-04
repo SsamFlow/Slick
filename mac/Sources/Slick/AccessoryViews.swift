@@ -267,10 +267,12 @@ struct OSDView: View {
     let action: SlideAction
     let label: String
     let page: String?
+    /// 넘김이 아닌 알림(예: «Slick을 지웠어요»)에 쓰는 아이콘. 없으면 동작 아이콘을 써요.
+    var symbol: String? = nil
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: action.icon).font(.system(size: 12, weight: .semibold))
+            Image(systemName: symbol ?? action.icon).font(.system(size: 12, weight: .semibold))
             Text(label).font(SlickFont.size(14, weight: .semibold))
             if let page {
                 Text(page).font(SlickFont.size(13, weight: .medium)).foregroundStyle(Theme.osdPage)
@@ -310,10 +312,10 @@ final class OSDWindow {
         panel.hasShadow = false
     }
 
-    func show(action: SlideAction, label: String, page: String?, on screen: NSScreen?) {
+    func show(action: SlideAction, label: String, page: String?, on screen: NSScreen?, symbol: String? = nil) {
         guard let screen else { return }
         dismissal?.cancel()
-        let host = NSHostingView(rootView: OSDView(action: action, label: label, page: page))
+        let host = NSHostingView(rootView: OSDView(action: action, label: label, page: page, symbol: symbol))
         let size = host.fittingSize
         panel.contentView = host
         panel.setFrame(NSRect(x: screen.visibleFrame.maxX - size.width - 16,

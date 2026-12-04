@@ -120,6 +120,18 @@ final class Updater: ObservableObject {
         }
     }
 
+    /// 지우기 전에 확인·받기·바꾸기를 모두 멈춰요(받던 파일을 다시 쓰지 않게).
+    func stop() {
+        firstCheck?.cancel()
+        firstCheck = nil
+        repeating?.invalidate()
+        repeating = nil
+        waitTimer?.invalidate()
+        waitTimer = nil
+        work?.cancel()
+        preparedApp = nil
+    }
+
     func check(manual: Bool) {
         guard work == nil else { return }
         switch phase {
