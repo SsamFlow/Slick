@@ -1,0 +1,18 @@
+<Window x:Class="Slick.Windows.OsdWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        ResizeMode="NoResize" ShowInTaskbar="False" ShowActivated="False" Topmost="True"
+        SizeToContent="WidthAndHeight" Style="{StaticResource AppWindow}">
+    <Border x:Name="ScreenContent" Background="{DynamicResource OsdBg}"
+            TextElement.FontFamily="{StaticResource AppFont}" TextElement.FontWeight="SemiBold"
+            TextElement.Foreground="{DynamicResource White}" TextElement.FontSize="14"
+            CornerRadius="{StaticResource RadiusLarge}" Padding="{StaticResource OsdPadding}">
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <TextBlock x:Name="IconText" FontFamily="Segoe UI Symbol" Margin="{StaticResource GapRight}" />
+            <TextBlock x:Name="MessageText" />
+            <TextBlock x:Name="SlideNumber" Foreground="{DynamicResource OsdPage}" FontSize="13"
+                       Margin="{StaticResource GapLeft}" VerticalAlignment="Center" />
+        </StackPanel>
+    </Border>
+</Window>

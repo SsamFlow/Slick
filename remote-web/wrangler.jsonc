@@ -1,0 +1,16 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "slick-remote",
+  "compatibility_date": "2026-04-01",
+  // 배포 전에 늘 빌드해요(Workers Builds에서 빌드 명령을 비워 둬도 dist가 만들어져요).
+  "build": { "command": "npm run build" },
+  "routes": [{ "pattern": "slick.ssamflow.com", "custom_domain": true }],
+  "assets": {
+    "directory": "./dist",
+    // dist/remote/index.html 을 /remote 로 바로 보여 줘요(QR 주소 /remote?r=.. 는 넘겨주기 없이 열림).
+    // /remote/ 처럼 끝에 / 가 붙으면 /remote 로 넘겨줘요.
+    "html_handling": "drop-trailing-slash",
+    // 없는 주소는 dist/404.html 을 404 상태로 보여 줘요.
+    "not_found_handling": "404-page"
+  }
+}

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- og.png(1200×630) 원본. 배포에는 들어가지 않아요. scripts/capture.sh 가 vite 개발 서버로 띄워 찍어요. -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+    <link rel="stylesheet" href="/src/landing/landing.css" />
+    <style>
+      :root { color-scheme: light; }
+      html, body { width: 1200px; height: 630px; margin: 0; overflow: hidden; background: #f5f7fa; }
+      .og { width: 1200px; height: 630px; display: grid; grid-template-columns: 400px 1fr; gap: 40px; align-items: center; padding: 0 60px; }
+      .og .app-icon { width: 96px; height: 96px; border-radius: 24px; }
+      .og h1 { margin: 20px 0 6px; font-size: 76px; line-height: 1.05; font-weight: 800; background: linear-gradient(120deg, #0891a5, #3f55de); -webkit-background-clip: text; background-clip: text; color: transparent; width: fit-content; }
+      .og .og-lead { margin: 0; font-size: 30px; font-weight: 700; line-height: 1.4; color: #0f1b2d; }
+      .og small { display: block; margin-top: 22px; font-size: 20px; color: #51606f; }
+    </style>
+  </head>
+  <body>
+    <div class="og">
+      <div>
+        <img class="app-icon" src="/icon.webp" alt="" />
+        <h1>Slick</h1>
+        <p class="og-lead">모니터 1에서 일하면서<br />모니터 2 슬라이드를 넘겨요</p>
+        <small>slick.ssamflow.com</small>
+      </div>
+      <div class="scene" id="scene">
+        <div class="mon mon1">
+          <div class="screen">
+            <div class="win">
+              <div class="win-bar"><i></i><i></i><i></i><span>수업 메모</span></div>
+              <div class="doc" id="doc"></div>
+            </div>
+            <svg class="pointer" viewBox="0 0 24 24"><path d="M5 3v16l4.2-4 2.7 6 2.6-1.1-2.7-6H18z" /></svg>
+            <div class="osd" id="osd"><span class="osd-icon">▶</span>다음 <b id="osd-num">2 / 4</b></div>
+          </div>
+          <span class="mon-label"><b>1</b>작업 화면</span>
+        </div>
+        <div class="mon mon2">
+          <div class="screen show">
+            <div class="deck" id="deck">
+              <div class="slide s1"><em>오늘 배울 것</em><span class="bar w80"></span><span class="bar w60"></span><span class="bar w70"></span></div>
+              <div class="slide s2"><em>실험 준비물</em><span class="dots"><i></i><i></i><i></i></span></div>
+              <div class="slide s3"><em>관찰 결과</em><span class="chart"><i style="--h:40%"></i><i style="--h:70%"></i><i style="--h:55%"></i><i style="--h:90%"></i></span></div>
+              <div class="slide s4"><em>정리해요</em><span class="bar w70"></span><span class="bar w50"></span></div>
+            </div>
+          </div>
+          <span class="mon-label"><b>2</b>발표 화면</span>
+        </div>
+        <div class="devices">
+          <div class="clicker" id="clicker"><span class="ck-btn"></span><span class="ck-btn"></span><span class="ck-laser"></span></div>
+          <div class="phone" id="phone"><span class="ph-btn">▶</span><span class="ph-btn sub">◀</span></div>
+        </div>
+      </div>
+    </div>
+    <script type="module">
+      import { initScene } from '/src/landing/scene.js';
+      initScene(document.getElementById('scene'), { animate: false });
+    </script>
+  </body>
+</html>

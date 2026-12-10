@@ -1,0 +1,15 @@
+<Window x:Class="Slick.Windows.WebSlideWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
+        Title="Slick 웹 슬라이드"
+        WindowStyle="None"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        ShowActivated="False"
+        Topmost="True"
+        Background="#000000">
+    <Grid>
+        <wv2:WebView2 x:Name="WebView" DefaultBackgroundColor="Black" />
+    </Grid>
+</Window>

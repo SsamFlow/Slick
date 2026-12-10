@@ -1,0 +1,21 @@
+<UserControl x:Class="Slick.Windows.WindowTitleBar"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+             Focusable="False">
+    <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}"
+            BorderThickness="{StaticResource DividerBottom}" Padding="{StaticResource TitlePadding}">
+        <DockPanel Height="40">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                <Button x:Name="MinimizeButton" Content="─" AutomationProperties.Name="최소화"
+                        Width="36" Style="{StaticResource QuietButton}" Click="OnMinimize" />
+                <Button Content="✕" AutomationProperties.Name="닫기"
+                        Width="36" Style="{StaticResource QuietButton}" Click="OnClose" />
+            </StackPanel>
+            <Image DockPanel.Dock="Left" Source="/Assets/slick-icon.png" Width="16" Height="16"
+                   Margin="{StaticResource GapRight}" />
+            <TextBlock x:Name="CaptionText" Text="Slick" FontSize="12"
+                       Foreground="{DynamicResource Ink2}" VerticalAlignment="Center" />
+        </DockPanel>
+    </Border>
+</UserControl>

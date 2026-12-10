@@ -1,0 +1,20 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <SolidColorBrush x:Key="Bg" Color="#0F1B2D" />
+    <SolidColorBrush x:Key="Surface" Color="#17243A" />
+    <SolidColorBrush x:Key="Surface2" Color="#21314B" />
+    <SolidColorBrush x:Key="Line" Color="#2A3A55" />
+    <SolidColorBrush x:Key="LineStrong" Color="#536783" />
+    <SolidColorBrush x:Key="Ink" Color="#F1F4F8" />
+    <SolidColorBrush x:Key="Ink2" Color="#B4C0CF" />
+    <SolidColorBrush x:Key="Ink3" Color="#A0AEC2" />
+    <SolidColorBrush x:Key="Brand" Color="#8B9CFF" />
+    <SolidColorBrush x:Key="BrandSoft" Color="#28365F" />
+    <SolidColorBrush x:Key="OnBrand" Color="#0F1B2D" />
+    <SolidColorBrush x:Key="Aqua" Color="#55CFDF" />
+    <SolidColorBrush x:Key="Ok" Color="#80D9B4" />
+    <SolidColorBrush x:Key="OkSoft" Color="#193C37" />
+    <SolidColorBrush x:Key="Danger" Color="#FF9498" />
+    <SolidColorBrush x:Key="Warn" Color="#E9BE72" />
+    <SolidColorBrush x:Key="OsdBg" Color="#EF21314B" />
+</ResourceDictionary>

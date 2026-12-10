@@ -1,0 +1,44 @@
+.DS_Store
+
+# 작업 및 에이전트 관리용 문서
+Docs/
+docs/
+CLAUDE.md
+AGENTS.md
+agent.md
+.claude/
+*.local.md
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+
+# .NET 빌드 산출물
+desktop/bin/
+desktop/obj/
+*.user
+*.suo
+
+# Node / 웹 빌드 산출물
+remote-web/node_modules/
+remote-web/dist/
+remote-web/.wrangler/
+
+# macOS / Swift 빌드 산출물
+mac/.build/
+mac/.screens/
+.build/
+.swiftpm/
+DerivedData/
+*.xcodeproj/xcuserdata/
+*.xcworkspace/xcuserdata/
+*.dmg
+*.app/
+/publish/
+/screens/
+
+# wrangler 로컬 캐시
+.wrangler/
+.ovis/

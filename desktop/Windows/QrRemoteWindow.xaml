@@ -1,0 +1,29 @@
+<Window x:Class="Slick.Windows.QrRemoteWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:Slick.Windows"
+        Title="휴대폰 리모컨" Width="340" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterScreen" Style="{StaticResource FramedWindow}">
+    <Border x:Name="ScreenContent" Style="{StaticResource WindowFrame}">
+        <DockPanel>
+            <local:WindowTitleBar DockPanel.Dock="Top" Caption="휴대폰 리모컨" ShowMinimize="False" />
+            <StackPanel Margin="{StaticResource QrPadding}">
+                <Border Width="220" Height="220" Background="{DynamicResource White}" BorderBrush="{DynamicResource Line}"
+                        BorderThickness="{StaticResource Stroke}" CornerRadius="{StaticResource RadiusLarge}"
+                        HorizontalAlignment="Center" Margin="{StaticResource SectionGap}">
+                    <Image x:Name="QrImage" Width="192" Height="192" RenderOptions.BitmapScalingMode="NearestNeighbor"
+                           AutomationProperties.Name="휴대폰 연결 QR 코드" />
+                </Border>
+                <Border x:Name="RelayPill" Style="{StaticResource StatusPill}" HorizontalAlignment="Center">
+                    <TextBlock x:Name="RelayStatusText" AutomationProperties.LiveSetting="Polite" />
+                </Border>
+                <TextBlock x:Name="HintText" Text="카메라로 찍으면 바로 열려요" Style="{StaticResource Hint}"
+                           TextAlignment="Center" Margin="{StaticResource GapAbove}" AutomationProperties.LiveSetting="Polite" />
+                <UniformGrid Columns="2" Margin="{StaticResource GapAbove}">
+                    <Button Content="링크 복사" Margin="{StaticResource GapRight}" Click="OnCopyUrlClick" />
+                    <Button Content="새 QR 만들기" Click="OnRegenerateClick" />
+                </UniformGrid>
+            </StackPanel>
+        </DockPanel>
+    </Border>
+</Window>
